@@ -1,0 +1,18 @@
+{
+  "name": "Домашняя Библиотека — Каталог П1–П11",
+  "short_name": "Библиотека",
+  "description": "Лаконичный каталог домашней библиотеки на 2000+ книг с расстановкой по шкафам П1–П11, профилями семьи и сканером обложек.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F6F2EA",
+  "theme_color": "#2A1E17",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%232A1E17'/%3E%3Crect x='104' y='96' width='58' height='320' rx='6' fill='%23F6F2EA'/%3E%3Crect x='180' y='118' width='52' height='298' rx='6' fill='%23D8CBB8'/%3E%3Crect x='250' y='104' width='62' height='312' rx='6' fill='%238F5B3C'/%3E%3Crect x='330' y='128' width='56' height='288' rx='6' fill='%23566956' transform='rotate(-5 358 272)'/%3E%3Crect x='84' y='418' width='344' height='16' rx='4' fill='%23B8A894'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,2322 @@
+// ============================================================================
+// ДОМАШНЯЯ БИБЛИОТЕКА — ЯДРО ПРИЛОЖЕНИЯ (П1–П11, 90 ПОЛОК)
+// ============================================================================
+
+const CABINET_TEMPLATES = [
+  { id: 'П1', name: 'Шкаф П1 (крайний левый)', shelvesCount: 6, depth: 13.2, length: 74.5, h1: 22.5, h2: 24.5, eyeMin: 4, eyeMax: 6, pipeShelf9: false, note: 'Узкий шкаф под покетбуки и мангу' },
+  { id: 'П2', name: 'Шкаф П2 (левая стена)', shelvesCount: 9, depth: 27.0, length: 79.5, h1: 22.3, h2: 25.0, eyeMin: 6, eyeMax: 8, pipeShelf9: false, note: 'Стандартная глубина 27 см' },
+  { id: 'П3', name: 'Шкаф П3 (левая стена)', shelvesCount: 9, depth: 41.5, length: 79.5, h1: 22.5, h2: 25.0, eyeMin: 6, eyeMax: 8, pipeShelf9: false, note: 'Глубокий 41.5 см (2 ряда)' },
+  { id: 'П4', name: 'Шкаф П4 (левая стена)', shelvesCount: 9, depth: 41.5, length: 79.5, h1: 22.5, h2: 25.0, eyeMin: 6, eyeMax: 8, pipeShelf9: false, note: 'Глубокий 41.5 см (2 ряда)' },
+  { id: 'П5', name: 'Шкаф П5 (левый угол)', shelvesCount: 9, depth: 41.5, length: 96.0, h1: 22.0, h2: 24.3, eyeMin: 6, eyeMax: 8, pipeShelf9: false, note: 'Самый широкий глубокий шкаф (96 см)' },
+  { id: 'П6', name: 'Шкаф П6 (слева от двери)', shelvesCount: 9, depth: 27.0, length: 70.0, h1: 22.0, h2: 24.8, eyeMin: 6, eyeMax: 8, pipeShelf9: false, note: 'Секция слева от дверного проёма' },
+  { id: 'П7', name: 'Шкаф П7 (над дверью)', shelvesCount: 3, depth: 27.0, length: 90.0, h1: 22.0, h2: 24.8, eyeMin: 99, eyeMax: 99, pipeShelf9: false, note: 'Антресоль над дверью (редкие / архив)' },
+  { id: 'П8', name: 'Шкаф П8 (угол Г, длинный)', shelvesCount: 9, depth: 27.0, length: 101.0, h1: 22.0, h2: 24.0, eyeMin: 6, eyeMax: 8, pipeShelf9: false, note: 'Длинное плечо углового шкафа' },
+  { id: 'П9', name: 'Шкаф П9 (угол Г, короткий)', shelvesCount: 9, depth: 41.0, length: 27.0, h1: 23.0, h2: 25.2, eyeMin: 6, eyeMax: 8, pipeShelf9: true, note: 'Короткое плечо угла; на 9-й полке труба (глубина 27 см)' },
+  { id: 'П10', name: 'Шкаф П10 (правая стена)', shelvesCount: 9, depth: 41.0, length: 80.0, h1: 22.0, h2: 24.3, eyeMin: 6, eyeMax: 8, pipeShelf9: true, note: 'Глубокий 41 см; на 9-й полке труба (глубина 27 см)' },
+  { id: 'П11', name: 'Шкаф П11 (крайний правый)', shelvesCount: 9, depth: 41.0, length: 80.0, h1: 22.0, h2: 24.3, eyeMin: 6, eyeMax: 8, pipeShelf9: false, note: 'Глубокий 41 см на всех 9 полках' }
+];
+
+const DEFAULT_GENRES = [
+  'Классика русская',
+  'Классика зарубежная',
+  'Поэзия и драматургия',
+  'Романы',
+  'Мелодрамы',
+  'Современная проза',
+  'Фэнтези',
+  'Фантастика',
+  'Детективы и триллеры',
+  'Приключения',
+  'Манга и комиксы',
+  'Исторические',
+  'Биографии и мемуары',
+  'Юридические',
+  'Экономика и бизнес',
+  'Психология и саморазвитие',
+  'Религия и эзотерика',
+  'Философия',
+  'Медицина и здоровье',
+  'Учебники и наука',
+  'Иностранные языки и словари',
+  'Энциклопедии и справочники',
+  'Альбомы фотографий и искусство',
+  'Путеводители и путешествия',
+  'Кулинария',
+  'Хобби (вязание, макраме, бисероплетение)',
+  'Автомобили и техника',
+  'Детская: для малышей',
+  'Детская: сказки',
+  'Детская: приключения и рассказы',
+  'Детская: раскраски и развивашки'
+];
+
+// Благородная палитра корешков (орех, коньяк, шалфей, терракота, латунь, умбра)
+const GENRE_COLORS = [
+  '#4A3528', '#6B442E', '#526653', '#7D4438', '#5C4E63', '#43545E',
+  '#85683E', '#665B50', '#4A5948', '#7A4F47', '#4B4E5C', '#70593D',
+  '#5A3E31', '#69533D', '#3F4F44', '#825242', '#524756', '#465259',
+  '#7A613B', '#5E5349', '#49574B', '#734A3E', '#4F4A54', '#6E573C',
+  '#573D30', '#63523E', '#3D4B43', '#7D5141', '#544857', '#445057', '#755E3A'
+];
+
+let state = {
+  settings: {
+    aiMode: true,
+    geminiApiKey: '',
+    storageMode: 'local',
+    supabaseUrl: '',
+    supabaseKey: '',
+    twoRowsAlways: true,
+    reservePercent: 5,
+    eyeLevelMin: 6,
+    eyeLevelMax: 8,
+    genreOrder: [...DEFAULT_GENRES],
+  },
+  members: [
+    {
+      id: 'admin-1',
+      name: 'Анастасия',
+      avatar: 'А',
+      role: 'admin',
+      canScan: true,
+      canEdit: true,
+      canMove: true,
+      canConfig: true,
+      prioritizeEyeLevel: true
+    }
+  ],
+  activeMemberId: 'admin-1',
+  collections: [],
+  books: [],
+  reviews: {},
+  selectedCabinetId: 'П1',
+  scanPurpose: 'place',
+  lastLookupBook: null,
+  batchItems: []
+};
+
+const STORAGE_KEY = 'home_library_state_v3';
+
+// ============================================================================
+// ИНИЦИАЛИЗАЦИЯ И СОХРАНЕНИЕ
+// ============================================================================
+function initApp() {
+  loadState();
+  checkInviteUrlParams();
+  populateGenreSelects();
+  populateCollectionSelect();
+  renderTopBar();
+  renderCabinetStrip();
+  renderActiveCabinet();
+  renderCatalog();
+  renderCollections();
+  renderRecommendations();
+  renderSettingsUI();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('home_library_state_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      state = {
+        ...state,
+        ...parsed,
+        settings: { ...state.settings, ...(parsed.settings || {}) }
+      };
+      if (!state.settings.genreOrder || !state.settings.genreOrder.length) {
+        state.settings.genreOrder = [...DEFAULT_GENRES];
+      }
+      // Гарантируем буквенную монограмму вместо старых символов
+      state.members.forEach(m => {
+        if (!m.avatar || m.avatar.length > 2) {
+          m.avatar = (m.name || 'П').trim().charAt(0).toUpperCase();
+        }
+        if (typeof m.prioritizeEyeLevel !== 'boolean') {
+          m.prioritizeEyeLevel = (m.role === 'admin');
+        }
+      });
+    }
+  } catch (e) {
+    console.error('Ошибка загрузки состояния:', e);
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    showToast('Внимание: память браузера заполнена, сохраните резервную копию.');
+  }
+  if (state.settings.storageMode === 'supabase' && state.settings.supabaseUrl && state.settings.supabaseKey) {
+    pushToSupabaseDebounced();
+  }
+}
+
+function checkInviteUrlParams() {
+  const params = new URLSearchParams(window.location.search);
+  const sbUrl = params.get('sb_url');
+  const sbKey = params.get('sb_key');
+  const aiKey = params.get('ai_key');
+  if (sbUrl && sbKey) {
+    state.settings.storageMode = 'supabase';
+    state.settings.supabaseUrl = sbUrl;
+    state.settings.supabaseKey = sbKey;
+    if (aiKey) state.settings.geminiApiKey = aiKey;
+    saveState();
+    window.history.replaceState({}, document.title, window.location.pathname);
+    showToast('Семейная база подключена. Выберите или создайте профиль.');
+    syncWithSupabase();
+  }
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3400);
+}
+
+// ============================================================================
+// НАВИГАЦИЯ И ВЕРХНЯЯ ПАНЕЛЬ
+// ============================================================================
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${tabName}`).classList.add('active');
+  document.querySelector(`.nav-btn[data-tab="${tabName}"]`).classList.add('active');
+
+  if (tabName === 'shelves') {
+    renderCabinetStrip();
+    renderActiveCabinet();
+  } else if (tabName === 'catalog') {
+    renderCollections();
+    renderCatalog();
+  } else if (tabName === 'recs') {
+    renderRecommendations();
+  } else if (tabName === 'settings') {
+    renderSettingsUI();
+  }
+}
+
+function renderTopBar() {
+  const aiBtn = document.getElementById('toggle-ai-btn');
+  const aiText = document.getElementById('toggle-ai-text');
+  const hint = document.getElementById('scanner-mode-hint');
+  if (state.settings.aiMode) {
+    aiBtn.className = 'mode-pill ai-on';
+    if (aiText) aiText.textContent = 'ИИ: Вкл';
+    if (hint) hint.textContent = 'Режим Gemini AI: распознаёт стопки книг, собрания сочинений и старые издания';
+  } else {
+    aiBtn.className = 'mode-pill offline-on';
+    if (aiText) aiText.textContent = 'Автономно';
+    if (hint) hint.textContent = 'Автономный режим (без ИИ): штрихкод ISBN, локальный OCR и Википедия';
+  }
+
+  const member = getActiveMember();
+  const mono = (member.avatar && member.avatar.length <= 2)
+    ? member.avatar
+    : (member.name || 'А').trim().charAt(0).toUpperCase();
+  document.getElementById('active-profile-avatar').textContent = mono;
+  document.getElementById('active-profile-name').textContent = member.name;
+  document.getElementById('form-member-label').textContent = member.name;
+  document.getElementById('rec-member-name').textContent = member.name;
+
+  const syncLbl = document.getElementById('sync-status-label');
+  syncLbl.textContent = state.settings.storageMode === 'supabase'
+    ? `Облачная база семьи • ${state.books.length} книг`
+    : `Локально на устройстве • ${state.books.length} книг`;
+}
+
+document.getElementById('toggle-ai-btn').addEventListener('click', () => {
+  state.settings.aiMode = !state.settings.aiMode;
+  saveState();
+  renderTopBar();
+  renderSettingsUI();
+  showToast(state.settings.aiMode
+    ? 'Включён режим Gemini AI для распознавания'
+    : 'Включён автономный режим без ИИ');
+});
+
+function getActiveMember() {
+  return state.members.find(m => m.id === state.activeMemberId) || state.members[0];
+}
+
+// ============================================================================
+// ГЕНЕРАЦИЯ ВСЕХ 90 ПОЛОК С ТОЧНЫМИ РАЗМЕРАМИ П1–П11
+// ============================================================================
+function buildAllShelves() {
+  const shelves = [];
+  const reserveFactor = 1 - (Number(state.settings.reservePercent || 5) / 100);
+  const globalEyeMin = Number(state.settings.eyeLevelMin || 6);
+  const globalEyeMax = Number(state.settings.eyeLevelMax || 8);
+
+  for (const cab of CABINET_TEMPLATES) {
+    for (let sNum = 1; sNum <= cab.shelvesCount; sNum++) {
+      const hasPipe = cab.pipeShelf9 && sNum === 9;
+      const effectiveDepth = hasPipe ? 27.0 : cab.depth;
+      const effectiveLength = +(cab.length * reserveFactor).toFixed(2);
+      const edgeLength = Math.min(6.0, effectiveLength * 0.2);
+      const centerLength = Math.max(0, +(effectiveLength - edgeLength).toFixed(2));
+
+      let tier = 'high';
+      if (cab.id === 'П7') {
+        tier = 'high';
+      } else if (cab.id === 'П1') {
+        if (sNum >= 4 && sNum <= 6) tier = 'eye';
+        else tier = 'high';
+      } else {
+        if (sNum >= globalEyeMin && sNum <= globalEyeMax) tier = 'eye';
+        else if (sNum === 9) tier = 'low';
+        else tier = 'high';
+      }
+
+      const isDeep = effectiveDepth >= 41.0;
+      const isTopUnlimited = (sNum === 1);
+      shelves.push({
+        key: `${cab.id}-${sNum}`,
+        cabinetId: cab.id,
+        shelfNumber: sNum,
+        depth: effectiveDepth,
+        rawLength: cab.length,
+        usableLength: effectiveLength,
+        edgeLength: isTopUnlimited ? 0 : edgeLength,
+        centerLength: isTopUnlimited ? effectiveLength : centerLength,
+        h1: isTopUnlimited ? 999 : cab.h1,
+        h2: isTopUnlimited ? 999 : cab.h2,
+        regularH1: cab.h1,
+        regularH2: cab.h2,
+        isUnlimitedHeight: isTopUnlimited,
+        isDeep,
+        hasPipe,
+        tier,
+        frontCenterFree: isTopUnlimited ? effectiveLength : centerLength,
+        frontEdgeFree: isTopUnlimited ? 0 : edgeLength,
+        backCenterFree: isDeep ? (isTopUnlimited ? effectiveLength : centerLength) : 0,
+        backEdgeFree: isDeep ? (isTopUnlimited ? 0 : edgeLength) : 0,
+        assignedGenre: null
+      });
+    }
+  }
+  return shelves;
+}
+
+// ============================================================================
+// АЛГОРИТМ УМНОЙ РАССТАНОВКИ КНИГ (ГЛАВНОЕ В ИЕРАРХИИ — ЖАНР)
+// ============================================================================
+function getBookPriorityScore(book) {
+  let totalRating = 0;
+  let ratingCount = 0;
+  let hasLike = false;
+  let hasWant = false;
+  let hasDislike = false;
+
+  // Учитываем оценки только тех участников, кого Главный админ назначил для уровня глаз
+  const prioritizedMembers = state.members.filter(m => m.prioritizeEyeLevel !== false);
+  const effectiveMembers = prioritizedMembers.length > 0 ? prioritizedMembers : state.members;
+
+  for (const m of effectiveMembers) {
+    const rev = state.reviews[`${book.id}_${m.id}`];
+    if (!rev) continue;
+    if (rev.rating > 0) {
+      totalRating += Number(rev.rating);
+      ratingCount++;
+    }
+    if (rev.reaction === 'like') hasLike = true;
+    if (rev.reaction === 'dislike') hasDislike = true;
+    if (rev.status === 'want') hasWant = true;
+  }
+
+  const avgRating = ratingCount > 0 ? totalRating / ratingCount : 0;
+  let desiredTier = 'high'; // верхние полки (1-5)
+  if (hasLike || avgRating >= 8) {
+    desiredTier = 'eye';    // уровень глаз (6-8) внутри своего жанра
+  } else if (hasWant) {
+    desiredTier = 'low';    // нижняя полка (9) внутри своего жанра
+  } else if (hasDislike) {
+    desiredTier = 'high';
+  }
+
+  let frontScore = 50;
+  if (book.binding === 'beautiful') frontScore += 40;
+  if (book.binding === 'worn') frontScore -= 40;
+  if (hasLike || avgRating >= 8) frontScore += 30;
+  if (book.collectionId) frontScore += 15;
+
+  return { avgRating, hasLike, hasWant, desiredTier, frontScore };
+}
+
+function computePlacement(booksToPlace, applyToBooks = true) {
+  const shelves = buildAllShelves();
+  const shelfMap = Object.fromEntries(shelves.map(s => [s.key, s]));
+  const genreOrder = state.settings.genreOrder || DEFAULT_GENRES;
+
+  // 1. Сначала учитываем вручную закреплённые книги (isPinned === true)
+  const pinnedBooks = booksToPlace.filter(b => b.isPinned && b.cabinetId && b.shelfNumber);
+  const autoBooks = booksToPlace.filter(b => !(b.isPinned && b.cabinetId && b.shelfNumber));
+
+  for (const b of pinnedBooks) {
+    const sh = shelfMap[`${b.cabinetId}-${b.shelfNumber}`];
+    if (sh) {
+      b.asideReason = null;
+      occupyShelfSpace(sh, b, b.rowPosition === 'back' ? 'back' : 'front');
+    }
+  }
+
+  // 2. СТРОГАЯ ИЕРАРХИЯ РАССТАНОВКИ:
+  //    Уровень 1 (главный): ЖАНР (по порядку genreOrder). Никакого смешивания жанров!
+  //    Уровень 2 (внутри жанра): АВТОР (книги одного автора всегда стоят рядом).
+  //    Уровень 3 (внутри автора): СОБРАНИЕ СОЧИНЕНИЙ (папка + номера томов 1, 2, 3...), затем одиночные книги автора.
+  const colMap = Object.fromEntries(state.collections.map(c => [c.id, c]));
+
+  autoBooks.sort((a, b) => {
+    // 1. Главный критерий — ЖАНР
+    const gA = genreOrder.indexOf(a.genre);
+    const gB = genreOrder.indexOf(b.genre);
+    const idxA = gA === -1 ? 999 : gA;
+    const idxB = gB === -1 ? 999 : gB;
+    if (idxA !== idxB) return idxA - idxB;
+
+    const colObjA = a.collectionId ? colMap[a.collectionId] : null;
+    const colObjB = b.collectionId ? colMap[b.collectionId] : null;
+    const isPubA = colObjA && colObjA.seriesType === 'publisher';
+    const isPubB = colObjB && colObjB.seriesType === 'publisher';
+
+    // 2. Издательские / тематические серии (разные авторы в едином оформлении) стоят отдельным блоком внутри жанра,
+    //    а книги конкретных авторов и их авторские собрания сочинений стоят по алфавиту авторов
+    if (isPubA !== isPubB) return isPubA ? 1 : -1;
+
+    if (isPubA && isPubB) {
+      const serCmp = (colObjA.title || '').localeCompare(colObjB.title || '', 'ru');
+      if (serCmp !== 0) return serCmp;
+      const vA = Number(a.volumeNumber) || 0;
+      const vB = Number(b.volumeNumber) || 0;
+      if (vA !== vB) return vA - vB;
+      return (a.author || '').localeCompare(b.author || '', 'ru');
+    }
+
+    // 3. Для авторских книг и авторских собраний сочинений — сортируем по автору
+    const authCmp = (a.author || '').localeCompare(b.author || '', 'ru');
+    if (authCmp !== 0) return authCmp;
+
+    const colA = a.collectionId ? 0 : 1;
+    const colB = b.collectionId ? 0 : 1;
+    if (colA !== colB) return colA - colB;
+
+    if (a.collectionId && b.collectionId) {
+      const colNameCmp = (colObjA?.title || '').localeCompare(colObjB?.title || '', 'ru');
+      if (colNameCmp !== 0) return colNameCmp;
+      return (Number(a.volumeNumber) || 0) - (Number(b.volumeNumber) || 0);
+    }
+
+    return (a.title || '').localeCompare(b.title || '', 'ru');
+  });
+
+  // Группируем строго по жанрам
+  const booksByGenre = [];
+  const genreMap = new Map();
+  for (const b of autoBooks) {
+    const g = b.genre || 'Современная проза';
+    if (!genreMap.has(g)) {
+      genreMap.set(g, []);
+      booksByGenre.push({ genre: g, items: genreMap.get(g) });
+    }
+    genreMap.get(g).push(b);
+  }
+
+  const placements = [];
+  const unplaced = [];
+  let cursorShelfIdx = 0;
+
+  for (const group of booksByGenre) {
+    const { items } = group;
+    if (items.length === 0) continue;
+
+    // Формируем неделимые кластеры внутри жанра:
+    // Собрание сочинений одного автора идёт единым блоком по томам;
+    // Остальные книги того же автора идут сразу следом за его собранием.
+    const authorUnits = [];
+    const unitMap = new Map();
+    for (const book of items) {
+      const colObj = book.collectionId ? colMap[book.collectionId] : null;
+      let unitKey;
+      if (colObj && colObj.seriesType === 'publisher') {
+        // Издательская / тематическая серия: все книги серии (несмотря на разных авторов) идут единым рядом
+        unitKey = `pub_series::${book.collectionId}`;
+      } else if (book.collectionId) {
+        // Собрание сочинений автора: тома одного автора идут единым блоком
+        unitKey = `author_col::${book.author}::${book.collectionId}`;
+      } else {
+        unitKey = `single::${book.author}::${book.id}`;
+      }
+      if (!unitMap.has(unitKey)) {
+        unitMap.set(unitKey, []);
+        authorUnits.push(unitMap.get(unitKey));
+      }
+      unitMap.get(unitKey).push(book);
+    }
+
+    // Определяем, сколько полок нужно этому жанру (выделяем отдельный непрерывный блок полок под жанр)
+    const totalThickness = items.reduce((sum, b) => sum + (Number(b.thickness) || 2.5), 0);
+    const hasEyeBooks = items.some(b => getBookPriorityScore(b).desiredTier === 'eye');
+    const hasNonEyeBooks = items.some(b => getBookPriorityScore(b).desiredTier !== 'eye');
+
+    // Пропускаем полки, которые слишком узкие для книг этого жанра (например, П1 глубиной 13.2 см для книг шириной 14 см)
+    const minBookWidth = Math.min(...items.map(b => Number(b.width) || 14.0));
+    while (cursorShelfIdx < shelves.length && shelves[cursorShelfIdx].depth < minBookWidth) {
+      cursorShelfIdx++;
+    }
+
+    // Набираем непрерывный блок полок для текущего жанра
+    const genreShelves = [];
+    let accCapacity = 0;
+    let tempIdx = cursorShelfIdx;
+
+    while (tempIdx < shelves.length) {
+      const sh = shelves[tempIdx];
+      if (sh.depth >= minBookWidth) {
+        const mult = (sh.isDeep && state.settings.twoRowsAlways) ? 2 : 1;
+        const cap = (sh.frontCenterFree + sh.frontEdgeFree) * mult;
+        if (cap > 10) {
+          genreShelves.push(sh);
+          accCapacity += cap;
+        }
+      }
+      tempIdx++;
+      const minShelvesWanted = (hasEyeBooks && hasNonEyeBooks && shelves.length - tempIdx > 15) ? 2 : 1;
+      if (genreShelves.length >= minShelvesWanted && accCapacity >= totalThickness * 1.08) {
+        break;
+      }
+    }
+
+    // Сдвигаем курсор для следующего жанра, чтобы жанры НЕ смешивались на одной полке
+    cursorShelfIdx = tempIdx;
+
+    // Резервные полки на случай переполнения или если большие книги требуют полку №1 с нужной глубиной
+    const fallbackShelves = shelves.filter(s => !genreShelves.includes(s) && s.depth >= minBookWidth);
+
+    // Сортируем кластеры внутри жанра так, чтобы кластеры с высокими книгами (> 24 см, которым нужна 1-я полка)
+    // занимали места на 1-й полке первыми и не вытеснялись низкими книгами
+    const sortedUnits = [...authorUnits].sort((uA, uB) => {
+      const tallA = uA.some(b => (Number(b.height) || 21.0) > 24.0) ? 0 : 1;
+      const tallB = uB.some(b => (Number(b.height) || 21.0) > 24.0) ? 0 : 1;
+      return tallA - tallB;
+    });
+
+    for (const unitBooks of sortedUnits) {
+      let unitTier = 'high';
+      let unitNeedsTopShelf = false;
+      for (const b of unitBooks) {
+        const sc = getBookPriorityScore(b);
+        if (sc.desiredTier === 'eye') unitTier = 'eye';
+        else if (sc.desiredTier === 'low' && unitTier !== 'eye') unitTier = 'low';
+        if ((Number(b.height) || 21.0) > 24.0) unitNeedsTopShelf = true;
+      }
+
+      const rankShelfInGenre = (sh) => {
+        let score = 0;
+        if (unitNeedsTopShelf) {
+          // Самая первая полка №1 без ограничений по высоте — приоритет №1 для высоких книг
+          if (sh.isUnlimitedHeight) score += 500;
+        } else {
+          // Для обычных книг придерживаемся ярусов 6-8 (уровень глаз), 9 (хочу прочитать), 2-5 (остальные), оставляя 1-ю полку в резерве для больших книг
+          if (sh.tier === unitTier) score += 120;
+          else if (unitTier === 'eye' && (sh.shelfNumber >= 5 && sh.shelfNumber <= 8)) score += 70;
+          else if (unitTier === 'low' && sh.shelfNumber >= 7) score += 50;
+          if (sh.isUnlimitedHeight) score -= 25;
+        }
+        if (sh.depth <= 13.5 && minBookWidth <= 13.2) score += 40;
+        return score;
+      };
+
+      const candidateShelves = [
+        ...[...genreShelves].sort((a, b) => rankShelfInGenre(b) - rankShelfInGenre(a)),
+        ...[...fallbackShelves].sort((a, b) => rankShelfInGenre(b) - rankShelfInGenre(a))
+      ];
+
+      for (const book of unitBooks) {
+        const h = Number(book.height) || 21.0;
+        const w = Number(book.width) || 14.0;
+        const t = Number(book.thickness) || 2.5;
+        const meta = getBookPriorityScore(book);
+
+        let placed = false;
+        for (const sh of candidateShelves) {
+          // Полка №1 имеет h2 = 999 (высота без ограничений), остальные полки — свой точный h2; глубина w <= sh.depth обязательна для всех полок
+          if (w > sh.depth || h > sh.h2) continue;
+
+          const preferBack = sh.isDeep && state.settings.twoRowsAlways && meta.frontScore < 45;
+          const rowsToTry = sh.isDeep
+            ? (preferBack ? ['back', 'front'] : ['front', 'back'])
+            : ['front'];
+
+          for (const row of rowsToTry) {
+            if (tryFitStanding(sh, h, t, row)) {
+              placed = { cabinetId: sh.cabinetId, shelfNumber: sh.shelfNumber, rowPosition: row };
+              break;
+            }
+          }
+          if (placed) break;
+        }
+
+        if (placed) {
+          placements.push({ book, ...placed });
+          if (applyToBooks) {
+            book.cabinetId = placed.cabinetId;
+            book.shelfNumber = placed.shelfNumber;
+            book.rowPosition = placed.rowPosition;
+            book.asideReason = null;
+          }
+        } else {
+          const reason = `Не хватило свободной длины/глубины на полках под габариты ${h}×${w} см`;
+          unplaced.push({ book, reason });
+          if (applyToBooks) {
+            book.cabinetId = null;
+            book.shelfNumber = null;
+            book.rowPosition = 'aside';
+            book.asideReason = reason;
+          }
+        }
+      }
+    }
+  }
+
+  return { shelves, placements, unplaced };
+}
+
+function tryFitStanding(shelf, height, thickness, row) {
+  const centerKey = row === 'front' ? 'frontCenterFree' : 'backCenterFree';
+  const edgeKey = row === 'front' ? 'frontEdgeFree' : 'backEdgeFree';
+
+  if (height <= shelf.h1) {
+    if (shelf[edgeKey] >= thickness) {
+      shelf[edgeKey] = +(shelf[edgeKey] - thickness).toFixed(2);
+      return true;
+    }
+    if (shelf[centerKey] >= thickness) {
+      shelf[centerKey] = +(shelf[centerKey] - thickness).toFixed(2);
+      return true;
+    }
+    return false;
+  }
+
+  if (height <= shelf.h2) {
+    if (shelf[centerKey] >= thickness) {
+      shelf[centerKey] = +(shelf[centerKey] - thickness).toFixed(2);
+      return true;
+    }
+  }
+  return false;
+}
+
+function occupyShelfSpace(shelf, book, row) {
+  const h = Number(book.height) || 21.0;
+  const t = Number(book.thickness) || 2.5;
+  tryFitStanding(shelf, h, t, row === 'back' ? 'back' : 'front');
+}
+
+function runFullReflow(showShiftPlanModal = false) {
+  const beforeMap = {};
+  for (const b of state.books) {
+    if (b.cabinetId && b.shelfNumber) {
+      beforeMap[b.id] = `${b.cabinetId} → полка ${b.shelfNumber} (${rowLabelRu(b.rowPosition)})`;
+    }
+  }
+
+  const result = computePlacement(state.books, true);
+  saveState();
+  renderCabinetStrip();
+  renderActiveCabinet();
+  renderCatalog();
+  renderTopBar();
+
+  const shifts = [];
+  for (const b of state.books) {
+    const oldLoc = beforeMap[b.id];
+    const newLoc = b.cabinetId ? `${b.cabinetId} → полка ${b.shelfNumber} (${rowLabelRu(b.rowPosition)})` : null;
+    if (oldLoc && newLoc && oldLoc !== newLoc) {
+      shifts.push({ book: b, from: oldLoc, to: newLoc });
+    }
+  }
+
+  if (showShiftPlanModal) {
+    if (shifts.length === 0) {
+      showToast('Все книги стоят на своих местах. Перекладывать ничего не нужно.');
+    } else {
+      openShiftPlanModal(shifts);
+    }
+  }
+  return { result, shifts };
+}
+
+function openShiftPlanModal(shifts) {
+  const grouped = {};
+  for (const s of shifts) {
+    const key = `${s.book.genre}: ${s.from} → ${s.to}`;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(s.book.title);
+  }
+
+  const itemsHtml = Object.entries(grouped).map(([route, titles]) => `
+    <div style="padding:10px; background:var(--bg); border:1px solid var(--border); border-radius:8px; margin-bottom:8px;">
+      <div style="font-weight:700; color:var(--cognac); font-size:13px;">${escapeHtml(route)}</div>
+      <div class="muted" style="margin-top:4px;">Книг к переносу: <b>${titles.length}</b> (${titles.slice(0, 4).map(escapeHtml).join(', ')}${titles.length > 4 ? '...' : ''})</div>
+    </div>
+  `).join('');
+
+  openModal(`
+    <div class="card-header">
+      <div class="card-title">План сдвига книг (${shifts.length} шт.)</div>
+      <button class="btn btn-sm" onclick="closeModal()">Закрыть</button>
+    </div>
+    <p class="muted" style="margin-bottom:12px;">Чтобы разделы шли подряд без разрывов, переложите следующие книги:</p>
+    ${itemsHtml}
+    <button class="btn btn-primary btn-block" onclick="closeModal()">Готово</button>
+  `);
+}
+
+// ============================================================================
+// СКАНЕР КНИГ: РЕЖИМ GEMINI AI И АВТОНОМНЫЙ РЕЖИМ
+// ============================================================================
+function setScanPurpose(purpose) {
+  state.scanPurpose = purpose;
+  document.getElementById('scan-mode-place').classList.toggle('active', purpose === 'place');
+  document.getElementById('scan-mode-info').classList.toggle('active', purpose === 'info');
+  document.getElementById('book-form').style.display = (purpose === 'place' && state.batchItems.length === 0) ? 'block' : 'none';
+  if (purpose === 'info') {
+    document.getElementById('batch-stack-container').style.display = 'none';
+  }
+  document.getElementById('lookup-only-result').style.display = 'none';
+  document.getElementById('scanner-card-title').textContent = purpose === 'place'
+    ? 'Сфотографируйте одну книгу или стопку книг'
+    : 'Сфотографируйте книгу, чтобы узнать аннотацию и жанр';
+}
+
+async function handleImageUpload(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  const progress = document.getElementById('scan-progress');
+  const preview = document.getElementById('cover-preview');
+
+  const base64DataUrl = await fileToCompressedDataUrl(file, 1400, 0.85);
+  preview.src = base64DataUrl;
+  preview.style.display = 'block';
+
+  if (state.settings.aiMode) {
+    if (!state.settings.geminiApiKey) {
+      progress.textContent = 'Укажите бесплатный ключ Gemini API в разделе «Настройки» или переключитесь в автономный режим.';
+      return;
+    }
+    progress.textContent = 'Gemini AI анализирует снимок, определяет книги и собрания сочинений...';
+    try {
+      const booksList = await recognizeStackWithGemini(base64DataUrl);
+      if (booksList.length > 1 && state.scanPurpose === 'place') {
+        openBatchStackReview(booksList);
+        progress.textContent = `В стопке распознано книг: ${booksList.length}. Проверьте отметки ниже.`;
+      } else if (booksList.length >= 1) {
+        applyRecognizedBook(booksList[0], base64DataUrl);
+        progress.textContent = 'Книга успешно распознана.';
+      } else {
+        progress.textContent = 'Не удалось разобрать названия на снимке. Попробуйте сфотографировать ближе.';
+      }
+    } catch (err) {
+      console.error(err);
+      progress.textContent = 'Ошибка Gemini AI: ' + (err.message || 'проверьте ключ или подключение');
+    }
+  } else {
+    progress.textContent = 'Автономный режим: распознаём текст с обложки (OCR) и ищем в каталогах...';
+    try {
+      const bookInfo = await recognizeAutonomousOCR(base64DataUrl);
+      applyRecognizedBook(bookInfo, base64DataUrl);
+      progress.textContent = 'Распознано в автономном режиме. Проверьте поля ниже.';
+    } catch (err) {
+      console.error(err);
+      progress.textContent = 'Не удалось автоматически прочитать обложку. Введите название вручную.';
+    }
+  }
+  event.target.value = '';
+}
+
+function fileToCompressedDataUrl(file, maxDim, quality) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function recognizeStackWithGemini(dataUrl) {
+  const base64 = dataUrl.split(',')[1];
+  const genresList = state.settings.genreOrder.join(', ');
+  const existingFolders = state.collections.map(c => `${c.title} (${c.seriesType === 'publisher' ? 'издательская серия' : 'собрание автора'})`).join('; ');
+  const prompt = `Ты — опытный библиотекарь домашней библиотеки. На фотографии может быть ОДНА книга или СТОПКА из нескольких книг (корешками или обложками).
+Распознай КАЖДУЮ книгу на фото (сверху вниз или слева направо).
+
+КРИТИЧЕСКИ ВАЖНО — по внешнему виду обложки/корешка, оформлению переплёта, логотипам издательства и надписям различай ДВА РАЗНЫХ ТИПА многотомников:
+1. "author" — СОБРАНИЕ СОЧИНЕНИЙ АВТОРА: многотомник произведений ОДНОГО автора (например, «Собрание сочинений А.П. Чехова в 12 томах», «Собрание сочинений Ф.М. Достоевского»). Все тома принадлежат одному автору.
+2. "publisher" — ИЗДАТЕЛЬСКАЯ / ТЕМАТИЧЕСКАЯ СЕРИЯ: серия книг РАЗНЫХ авторов, объединённая единым оформлением обложек/корешков, издательством или темой (например, «Библиотека советской литературы», «Библиотека всемирной литературы (БВЛ)», «Жизнь замечательных людей (ЖЗЛ)», «Библиотека приключений», «Литературные памятники»). У каждой книги в такой серии СВОЙ реальный автор, но все они входят в одну серию!
+3. Если книга одиночная и не входит ни в собрание автора, ни в серию — ставь "is_collected_works": false и "series_type": "none".
+
+Уже заведённые папки в библиотеке: [${existingFolders || 'пока нет'}].
+
+Верни ТОЛЬКО валидный JSON-массив объектов (даже если книга одна — массив из 1 объекта) без markdown-обёртки:
+[
+  {
+    "title": "Точное название книги",
+    "author": "Фамилия И.О. реального автора этой конкретной книги (если сборник разных авторов в одном томе — 'Сборник')",
+    "genre": "Один наиболее подходящий жанр СТРОГО из списка: [${genresList}]",
+    "is_collected_works": true или false,
+    "series_type": "author" (если собрание сочинений одного автора) или "publisher" (если издательская/тематическая серия разных авторов) или "none",
+    "series_name": "Точное название собрания автора или издательской серии (если совпадает с уже заведённой папкой — используй её точное название; если новое — сформулируй чёткое название)",
+    "volume_number": число (номер тома или выпуска, если указан, иначе null),
+    "annotation": "Краткая аннотация книги на русском языке (2-3 предложения)",
+    "height_cm": примерная высота в см (обычно 20.5, для больших альбомов/энциклопедий 26-29, для покетбуков 17),
+    "width_cm": примерная ширина в см (обычно 14.0, для больших 20.5, для покетбуков 11.5),
+    "thickness_cm": примерная толщина корешка в см (обычно 2.0-3.5),
+    "binding": "beautiful" если красивый/подарочный переплёт, "worn" если старый потрёпанный, иначе "normal"
+  }
+]`;
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.settings.geminiApiKey.trim())}`;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{
+        parts: [
+          { text: prompt },
+          { inlineData: { mimeType: 'image/jpeg', data: base64 } }
+        ]
+      }],
+      generationConfig: { temperature: 0.1 }
+    })
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`HTTP ${resp.status}: ${errText.slice(0, 120)}`);
+  }
+
+  const data = await resp.json();
+  const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+  const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+  const parsed = JSON.parse(cleaned);
+  return Array.isArray(parsed) ? parsed : [parsed];
+}
+
+async function recognizeAutonomousOCR(dataUrl) {
+  let extractedText = '';
+  if (window.Tesseract) {
+    const res = await window.Tesseract.recognize(dataUrl, 'rus+eng');
+    extractedText = (res.data?.text || '').replace(/\s+/g, ' ').trim();
+  }
+  const query = extractedText.slice(0, 80);
+  if (!query) return { title: '', author: '', genre: DEFAULT_GENRES[0], annotation: '' };
+
+  const meta = await fetchOpenBookMetadata(query);
+  return {
+    title: meta.title || query.slice(0, 50),
+    author: meta.author || '',
+    genre: meta.genre || DEFAULT_GENRES[0],
+    annotation: meta.annotation || '',
+    height_cm: 21.0,
+    width_cm: 14.0,
+    thickness_cm: meta.pages ? +(meta.pages * 0.0065 + 0.4).toFixed(1) : 2.5,
+    binding: 'normal'
+  };
+}
+
+let barcodeStream = null;
+async function toggleBarcodeScanner() {
+  const video = document.getElementById('barcode-video');
+  if (barcodeStream) {
+    barcodeStream.getTracks().forEach(t => t.stop());
+    barcodeStream = null;
+    video.style.display = 'none';
+    return;
+  }
+
+  if (!('BarcodeDetector' in window)) {
+    const manualIsbn = prompt('Введите цифры штрихкода ISBN с задней обложки:');
+    if (manualIsbn) lookupByIsbn(manualIsbn.trim());
+    return;
+  }
+
+  try {
+    barcodeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    video.srcObject = barcodeStream;
+    video.style.display = 'block';
+    await video.play();
+
+    const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8'] });
+    const scanLoop = async () => {
+      if (!barcodeStream) return;
+      try {
+        const barcodes = await detector.detect(video);
+        if (barcodes.length > 0) {
+          const code = barcodes[0].rawValue;
+          toggleBarcodeScanner();
+          showToast(`Штрихкод ISBN: ${code}`);
+          lookupByIsbn(code);
+          return;
+        }
+      } catch (_) {}
+      requestAnimationFrame(scanLoop);
+    };
+    requestAnimationFrame(scanLoop);
+  } catch (e) {
+    showToast('Нет доступа к камере. Проверьте разрешения браузера.');
+  }
+}
+
+async function lookupByIsbn(isbn) {
+  const progress = document.getElementById('scan-progress');
+  progress.textContent = `Поиск книги по ISBN ${isbn}...`;
+  const meta = await fetchOpenBookMetadata(`isbn:${isbn}`);
+  applyRecognizedBook({
+    title: meta.title || `Книга ISBN ${isbn}`,
+    author: meta.author || '',
+    genre: meta.genre || DEFAULT_GENRES[0],
+    annotation: meta.annotation || '',
+    height_cm: 21.0,
+    width_cm: 14.0,
+    thickness_cm: meta.pages ? +(meta.pages * 0.0065 + 0.4).toFixed(1) : 2.5,
+    binding: 'normal'
+  }, '');
+  progress.textContent = 'Данные по штрихкоду загружены.';
+}
+
+async function fetchOpenBookMetadata(query) {
+  try {
+    const resp = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=1&langRestrict=ru`);
+    const data = await resp.json();
+    const info = data.items?.[0]?.volumeInfo;
+    if (info) {
+      return {
+        title: info.title || '',
+        author: (info.authors || []).join(', '),
+        annotation: info.description || '',
+        pages: info.pageCount || 300,
+        genre: mapExternalCategoryToGenre((info.categories || []).join(' '))
+      };
+    }
+  } catch (_) {}
+  return {};
+}
+
+function mapExternalCategoryToGenre(cat) {
+  const c = (cat || '').toLowerCase();
+  if (c.includes('fantasy')) return 'Фэнтези';
+  if (c.includes('science fiction')) return 'Фантастика';
+  if (c.includes('detective') || c.includes('mystery') || c.includes('thriller')) return 'Детективы и триллеры';
+  if (c.includes('history')) return 'Исторические';
+  if (c.includes('law') || c.includes('legal')) return 'Юридические';
+  if (c.includes('business') || c.includes('economics')) return 'Экономика и бизнес';
+  if (c.includes('medical')) return 'Медицина и здоровье';
+  if (c.includes('cooking')) return 'Кулинария';
+  if (c.includes('juvenile') || c.includes('children')) return 'Детская: приключения и рассказы';
+  if (c.includes('romance')) return 'Романы';
+  return 'Современная проза';
+}
+
+function applyRecognizedBook(info, coverData) {
+  state.lastLookupBook = { ...info, coverData };
+
+  if (state.scanPurpose === 'info') {
+    const box = document.getElementById('lookup-only-result');
+    box.style.display = 'block';
+    document.getElementById('lookup-genre-badge').textContent = info.genre || 'Жанр не указан';
+    document.getElementById('lookup-title').textContent = info.title || 'Без названия';
+    document.getElementById('lookup-author').textContent = info.author || 'Автор неизвестен';
+    document.getElementById('lookup-annotation').textContent = info.annotation || 'Аннотация не найдена.';
+
+    const existing = state.books.find(b =>
+      b.title.toLowerCase() === (info.title || '').toLowerCase()
+    );
+    document.getElementById('lookup-in-library-badge').textContent = existing
+      ? `Уже в библиотеке: ${existing.cabinetId}, полка ${existing.shelfNumber}`
+      : 'Отсутствует в каталоге';
+    return;
+  }
+
+  document.getElementById('f-title').value = info.title || '';
+  document.getElementById('f-author').value = info.author || '';
+  if (info.genre && state.settings.genreOrder.includes(info.genre)) {
+    document.getElementById('f-genre').value = info.genre;
+  }
+  document.getElementById('f-height').value = info.height_cm || 21.0;
+  document.getElementById('f-width').value = info.width_cm || 14.0;
+  document.getElementById('f-thickness').value = info.thickness_cm || 2.5;
+  document.getElementById('f-binding').value = info.binding || 'normal';
+  document.getElementById('f-annotation').value = info.annotation || '';
+
+  const isSeries = Boolean(info.is_collected_works || info.series_name);
+  const sType = (info.series_type === 'publisher') ? 'publisher' : 'author';
+  document.getElementById('f-is-series').checked = isSeries;
+  toggleSingleSeriesBox();
+  if (isSeries) {
+    if (document.getElementById('f-series-type')) {
+      document.getElementById('f-series-type').value = sType;
+    }
+    document.getElementById('f-series-name').value = info.series_name || (
+      sType === 'publisher' ? 'Издательская серия' : `Собрание сочинений (${info.author || 'без автора'})`
+    );
+    document.getElementById('f-volume').value = info.volume_number || '';
+  }
+}
+
+function toggleSingleSeriesBox() {
+  const checked = document.getElementById('f-is-series').checked;
+  document.getElementById('single-series-inputs').style.display = checked ? 'block' : 'none';
+  document.getElementById('volume-field').style.display = checked ? 'flex' : 'none';
+}
+
+function getOrCreateCollectionFolder(seriesName, author, genre, volumeNumber, seriesType = 'author') {
+  const cleanName = (seriesName || '').trim();
+  if (!cleanName) return null;
+  const resolvedType = seriesType === 'publisher' ? 'publisher' : 'author';
+  let col = state.collections.find(c =>
+    c.title.toLowerCase() === cleanName.toLowerCase() &&
+    (c.seriesType || 'author') === resolvedType
+  );
+  if (!col) {
+    col = {
+      id: 'col-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      title: cleanName,
+      seriesType: resolvedType,
+      author: resolvedType === 'publisher' ? 'Разные авторы (серия)' : (author || 'Сборник'),
+      genre: genre || DEFAULT_GENRES[0],
+      totalVolumes: Number(volumeNumber) || 0
+    };
+    state.collections.push(col);
+  } else {
+    if (volumeNumber && Number(volumeNumber) > (col.totalVolumes || 0)) {
+      col.totalVolumes = Number(volumeNumber);
+    }
+    if (resolvedType === 'author' && author && col.author !== author && !col.author.includes(author)) {
+      col.seriesType = 'publisher';
+      col.author = 'Разные авторы (серия)';
+    }
+  }
+  populateCollectionSelect();
+  return col.id;
+}
+
+function convertLookupToAdd() {
+  setScanPurpose('place');
+  if (state.lastLookupBook) {
+    applyRecognizedBook(state.lastLookupBook, state.lastLookupBook.coverData || '');
+  }
+}
+
+// ============================================================================
+// СОХРАНЕНИЕ КНИГИ И ПОКАЗ МЕСТА
+// ============================================================================
+function saveBookFromForm(e) {
+  e.preventDefault();
+  const member = getActiveMember();
+  if (!member.canScan && member.role !== 'admin') {
+    showToast('У вашего профиля нет прав на добавление книг.');
+    return;
+  }
+
+  const title = document.getElementById('f-title').value.trim();
+  const author = document.getElementById('f-author').value.trim();
+  const genre = document.getElementById('f-genre').value;
+  const isSeries = document.getElementById('f-is-series').checked;
+  const seriesType = document.getElementById('f-series-type')?.value || 'author';
+  const seriesName = isSeries ? (document.getElementById('f-series-name').value.trim() || (seriesType === 'publisher' ? 'Издательская серия' : `Собрание сочинений (${author})`)) : '';
+  const rawVol = document.getElementById('f-volume').value;
+  const volumeNumber = isSeries && rawVol ? Number(rawVol) : null;
+  const collectionId = isSeries ? getOrCreateCollectionFolder(seriesName, author, genre, volumeNumber, seriesType) : null;
+
+  const height = Number(document.getElementById('f-height').value) || 21.0;
+  const width = Number(document.getElementById('f-width').value) || 14.0;
+  const thickness = Number(document.getElementById('f-thickness').value) || 2.5;
+  const binding = document.getElementById('f-binding').value;
+  const annotation = document.getElementById('f-annotation').value.trim();
+
+  const status = document.getElementById('f-status').value;
+  const reaction = document.getElementById('f-reaction').value;
+  const rating = Number(document.getElementById('f-rating').value) || 0;
+
+  const book = {
+    id: 'book-' + Date.now(),
+    title,
+    author,
+    genre,
+    collectionId,
+    volumeNumber,
+    height,
+    width,
+    thickness,
+    binding,
+    annotation,
+    cabinetId: null,
+    shelfNumber: null,
+    rowPosition: 'front',
+    isPinned: false,
+    createdAt: new Date().toISOString()
+  };
+
+  state.books.push(book);
+  state.reviews[`${book.id}_${member.id}`] = { status, reaction, rating };
+
+  const { shifts } = runFullReflow(false);
+
+  const banner = document.getElementById('just-placed-box');
+  const header = document.getElementById('just-placed-header');
+  const coords = document.getElementById('just-placed-coords');
+  const details = document.getElementById('just-placed-details');
+  banner.style.display = 'block';
+  header.textContent = 'Книга добавлена. Рекомендуемое место:';
+
+  if (book.cabinetId) {
+    state.selectedCabinetId = book.cabinetId;
+    coords.textContent = `Шкаф ${book.cabinetId} → Полка ${book.shelfNumber} (${rowLabelRu(book.rowPosition)})`;
+    const isEye = book.shelfNumber >= state.settings.eyeLevelMin && book.shelfNumber <= state.settings.eyeLevelMax;
+    details.innerHTML = `Раздел: <b>${escapeHtml(isSeries ? seriesName : genre)}</b>${isEye ? ' • Уровень глаз' : ''}` +
+      (shifts.length > 0 ? `<br><span style="color:var(--cognac);">Для сохранения порядка сдвинулось книг: ${shifts.length}. <a href="#" style="color:var(--brown-espresso); font-weight:700;" onclick="openShiftPlanModal(window._lastShifts); return false;">Посмотреть план сдвига</a></span>` : '');
+    window._lastShifts = shifts;
+  } else {
+    coords.textContent = 'Не хватило свободного места на полках';
+    details.textContent = book.asideReason || 'Закончилась свободная длина или глубина полок в подходящих шкафах.';
+  }
+
+  resetBookForm(true);
+}
+
+function resetBookForm(keepBanner = false) {
+  document.getElementById('book-form').reset();
+  document.getElementById('single-series-inputs').style.display = 'none';
+  document.getElementById('volume-field').style.display = 'none';
+  document.getElementById('cover-preview').style.display = 'none';
+  document.getElementById('scan-progress').textContent = '';
+  if (!keepBanner) {
+    document.getElementById('just-placed-box').style.display = 'none';
+  }
+}
+
+function jumpToCabinetFromPlaced() {
+  switchTab('shelves');
+}
+
+// ============================================================================
+// ВИЗУАЛИЗАЦИЯ ШКАФОВ П1–П11 И РУЧНАЯ ПЕРЕСТАНОВКА
+// ============================================================================
+function renderCabinetStrip() {
+  const { shelves, unplaced } = computePlacement(state.books, false);
+  const totalCap = shelves.reduce((acc, s) => acc + s.usableLength * (s.isDeep && state.settings.twoRowsAlways ? 2 : 1), 0);
+  const usedCap = state.books.filter(b => b.cabinetId).reduce((acc, b) => acc + (Number(b.thickness) || 2.5), 0);
+  const pct = totalCap > 0 ? Math.min(100, Math.round((usedCap / totalCap) * 100)) : 0;
+
+  document.getElementById('stat-total-books').textContent = state.books.length;
+  document.getElementById('stat-fill-pct').textContent = `${pct}%`;
+  document.getElementById('stat-unplaced').textContent = unplaced.length;
+
+  const asideCard = document.getElementById('oversized-aside-card');
+  const asideList = document.getElementById('oversized-aside-list');
+  if (asideCard && asideList) {
+    if (unplaced.length > 0) {
+      asideCard.style.display = 'block';
+      asideList.innerHTML = unplaced.map(({ book, reason }) => `
+        <div style="padding:7px 9px; background:var(--bg-card); border:1px solid var(--border); border-radius:7px; margin-bottom:6px; font-size:12px; cursor:pointer;" onclick="openBookDetailModal('${book.id}')">
+          <b>${escapeHtml(book.title)}</b> (${escapeHtml(book.author)}) • ${escapeHtml(book.genre)}
+          <div class="muted" style="color:var(--terracotta); margin-top:2px;">${escapeHtml(reason)}</div>
+        </div>
+      `).join('');
+    } else {
+      asideCard.style.display = 'none';
+    }
+  }
+
+  const strip = document.getElementById('cabinet-strip');
+  strip.innerHTML = CABINET_TEMPLATES.map(cab => {
+    const count = state.books.filter(b => b.cabinetId === cab.id).length;
+    const active = cab.id === state.selectedCabinetId ? 'active' : '';
+    return `<button class="cab-chip ${active}" onclick="selectCabinet('${cab.id}')">
+      ${cab.id}
+      <span>${count} кн. • ${cab.depth} см</span>
+    </button>`;
+  }).join('');
+}
+
+function selectCabinet(cabId) {
+  state.selectedCabinetId = cabId;
+  renderCabinetStrip();
+  renderActiveCabinet();
+}
+
+function renderActiveCabinet() {
+  const cab = CABINET_TEMPLATES.find(c => c.id === state.selectedCabinetId) || CABINET_TEMPLATES[0];
+  document.getElementById('cab-detail-title').textContent = cab.name;
+  document.getElementById('cab-detail-specs').textContent =
+    `${cab.shelvesCount} полок • Глубина ${cab.depth} см • Длина ${cab.length} см • Полка №1: высота без ограничений; полки 2–${cab.shelvesCount}: H1=${cab.h1} / H2=${cab.h2} см. ${cab.note}`;
+
+  const allShelves = buildAllShelves().filter(s => s.cabinetId === cab.id);
+  const container = document.getElementById('shelves-container');
+
+  container.innerHTML = allShelves.map(sh => {
+    const shelfBooks = state.books.filter(b => b.cabinetId === cab.id && b.shelfNumber === sh.shelfNumber);
+    const frontBooks = shelfBooks.filter(b => b.rowPosition === 'front');
+    const backBooks = shelfBooks.filter(b => b.rowPosition === 'back');
+    const flatBooks = shelfBooks.filter(b => b.rowPosition === 'flat');
+
+    const genresOnShelf = [...new Set(shelfBooks.map(b => b.genre))];
+    const topUnlimitedBadge = sh.isUnlimitedHeight ? `<span class="badge badge-oversized">Высота без ограничений</span>` : '';
+    const eyeBadge = sh.tier === 'eye' ? `<span class="badge badge-eye">Уровень глаз</span>` : '';
+    const deepBadge = sh.isDeep ? `<span class="badge badge-deep">2 ряда (${sh.depth} см)</span>` : `<span class="badge badge-deep">1 ряд (${sh.depth} см)</span>`;
+    const pipeBadge = sh.hasPipe ? `<span class="badge badge-pipe">Труба (глубина 27 см)</span>` : '';
+
+    const leftTitle = sh.isUnlimitedHeight ? 'Левый край шкафа (высота без ограничений)' : `Левый брусок (H1=${sh.h1} см)`;
+    const rightTitle = sh.isUnlimitedHeight ? 'Правый край шкафа (высота без ограничений)' : `Правый брусок (H1=${sh.h1} см)`;
+
+    const renderTrack = (list) => {
+      if (list.length === 0) return `<span class="muted" style="font-size:11px; padding:4px;">Свободно (${sh.usableLength} см)</span>`;
+      return `<div class="block-marker" title="${leftTitle}"></div>` +
+        list.map(b => {
+          const color = getGenreColor(b.genre);
+          const pinClass = b.isPinned ? 'pinned' : '';
+          const colMeta = b.collectionId ? state.collections.find(c => c.id === b.collectionId) : null;
+          const seriesClass = colMeta ? (colMeta.seriesType === 'publisher' ? 'publisher-spine' : 'series-spine') : '';
+          const volTag = b.volumeNumber ? ` Т.${b.volumeNumber}` : '';
+          return `<div class="book-spine ${pinClass} ${seriesClass}" style="background:${color};" onclick="openBookDetailModal('${b.id}')" title="${escapeHtml(b.author)} — ${escapeHtml(b.title)}">
+            ${b.isPinned ? '[Закр.] ' : ''}${escapeHtml(b.author.split(' ')[0])}: ${escapeHtml(b.title)}${volTag}
+          </div>`;
+        }).join('') +
+        `<div class="block-marker" title="${rightTitle}"></div>`;
+    };
+
+    return `
+      <div class="shelf-box ${sh.tier === 'eye' ? 'eye-level' : ''}">
+        <div class="shelf-header">
+          <div>
+            <b>Полка №${sh.shelfNumber}</b> ${sh.shelfNumber === 1 ? '(самая верхняя)' : sh.shelfNumber === cab.shelvesCount ? '(низ)' : ''}
+            ${topUnlimitedBadge} ${eyeBadge} ${deepBadge} ${pipeBadge}
+          </div>
+          <div class="muted">${genresOnShelf.join(' • ') || 'Пустая полка'}</div>
+        </div>
+
+        ${sh.isDeep ? `
+          <div class="shelf-row-label"><span>Задний ряд (потрёпанные / прочитанные)</span><span>${backBooks.length} кн.</span></div>
+          <div class="books-track">${renderTrack(backBooks)}</div>
+          <div class="shelf-row-label"><span>Передний ряд (красивые переплёты / любимое)</span><span>${frontBooks.length} кн.</span></div>
+          <div class="books-track">${renderTrack(frontBooks)}</div>
+        ` : `
+          <div class="books-track">${renderTrack(frontBooks)}</div>
+        `}
+      </div>
+    `;
+  }).join('');
+}
+
+// ============================================================================
+// КАРТОЧКА КНИГИ: ОЦЕНКИ ЧЛЕНОВ СЕМЬИ И РУЧНАЯ ПЕРЕСТАНОВКА
+// ============================================================================
+function openBookDetailModal(bookId) {
+  const book = state.books.find(b => b.id === bookId);
+  if (!book) return;
+  const member = getActiveMember();
+  const rev = state.reviews[`${book.id}_${member.id}`] || { status: 'unread', reaction: 'none', rating: 0 };
+
+  const cabOptions = CABINET_TEMPLATES.map(c =>
+    `<option value="${c.id}" ${c.id === book.cabinetId ? 'selected' : ''}>${c.id} (${c.shelvesCount} полок, гл. ${c.depth} см)</option>`
+  ).join('');
+
+  const shelfOptions = Array.from({ length: 9 }, (_, i) => i + 1).map(n =>
+    `<option value="${n}" ${n === book.shelfNumber ? 'selected' : ''}>Полка ${n}</option>`
+  ).join('');
+
+  const familyReviewsHtml = state.members.map(m => {
+    const r = state.reviews[`${book.id}_${m.id}`];
+    if (!r || (r.status === 'unread' && r.reaction === 'none' && !r.rating)) {
+      return `<div class="muted">${escapeHtml(m.name)}: ещё не оценивал(а)</div>`;
+    }
+    const reactText = r.reaction === 'like' ? 'Понравилось' : r.reaction === 'dislike' ? 'Не понравилось' : 'Нейтрально';
+    return `<div style="font-size:12px;"><b>${escapeHtml(m.name)}</b>: ${statusLabelRu(r.status)} • ${reactText}${r.rating ? ` • Оценка: <b>${r.rating}/10</b>` : ''}</div>`;
+  }).join('');
+
+  openModal(`
+    <div class="card-header">
+      <div>
+        <span class="badge badge-eye">${escapeHtml(book.genre)}</span>
+        <div class="card-title" style="margin-top:4px;">${escapeHtml(book.title)}</div>
+        <div class="muted">${escapeHtml(book.author)} • ${book.height}×${book.width}×${book.thickness} см</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">Закрыть</button>
+    </div>
+
+    ${book.annotation ? `<p style="font-size:13px; margin-bottom:12px; color:var(--brown-espresso);">${escapeHtml(book.annotation)}</p>` : ''}
+
+    <div style="background:var(--bg); padding:11px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px;">
+      <div style="font-weight:700; font-size:13px; margin-bottom:6px;">Ваша отметка (${escapeHtml(member.name)}):</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Статус</label>
+          <select id="m-status">
+            <option value="unread" ${rev.status === 'unread' ? 'selected' : ''}>Не прочитано</option>
+            <option value="want" ${rev.status === 'want' ? 'selected' : ''}>Хочу прочитать</option>
+            <option value="reading" ${rev.status === 'reading' ? 'selected' : ''}>Читаю</option>
+            <option value="read" ${rev.status === 'read' ? 'selected' : ''}>Прочитано</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Впечатление</label>
+          <select id="m-reaction">
+            <option value="none" ${rev.reaction === 'none' ? 'selected' : ''}>Без оценки</option>
+            <option value="like" ${rev.reaction === 'like' ? 'selected' : ''}>Понравилось</option>
+            <option value="neutral" ${rev.reaction === 'neutral' ? 'selected' : ''}>Нейтрально</option>
+            <option value="dislike" ${rev.reaction === 'dislike' ? 'selected' : ''}>Не понравилось</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Оценка (1–10)</label>
+          <input type="number" id="m-rating" min="0" max="10" value="${rev.rating || 0}" />
+        </div>
+      </div>
+      <div style="margin-top:6px;">
+        <div class="muted" style="margin-bottom:4px;">Оценки семьи:</div>
+        ${familyReviewsHtml}
+      </div>
+    </div>
+
+    <div style="background:var(--bg); padding:11px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px;">
+      <div style="font-weight:700; font-size:13px; margin-bottom:6px;">Ручная перестановка и закрепление:</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Шкаф</label>
+          <select id="m-cab">${cabOptions}</select>
+        </div>
+        <div class="field">
+          <label>Полка (1 = верх)</label>
+          <select id="m-shelf">${shelfOptions}</select>
+        </div>
+        <div class="field">
+          <label>Ряд / Положение</label>
+          <select id="m-row">
+            <option value="front" ${book.rowPosition === 'front' ? 'selected' : ''}>Передний ряд</option>
+            <option value="back" ${book.rowPosition === 'back' ? 'selected' : ''}>Задний ряд</option>
+          </select>
+        </div>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+        <input type="checkbox" id="m-pinned" style="width:auto;" ${book.isPinned ? 'checked' : ''} />
+        Закрепить книгу на этом месте (не сдвигать при автосортировке)
+      </label>
+    </div>
+
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-primary btn-block" onclick="saveBookModalChanges('${book.id}')">Сохранить изменения</button>
+      <button class="btn btn-danger" onclick="deleteBook('${book.id}')">Удалить</button>
+    </div>
+  `);
+}
+
+function saveBookModalChanges(bookId) {
+  const book = state.books.find(b => b.id === bookId);
+  if (!book) return;
+  const member = getActiveMember();
+
+  state.reviews[`${book.id}_${member.id}`] = {
+    status: document.getElementById('m-status').value,
+    reaction: document.getElementById('m-reaction').value,
+    rating: Number(document.getElementById('m-rating').value) || 0
+  };
+
+  book.cabinetId = document.getElementById('m-cab').value;
+  book.shelfNumber = Number(document.getElementById('m-shelf').value);
+  book.rowPosition = document.getElementById('m-row').value;
+  book.isPinned = document.getElementById('m-pinned').checked;
+
+  if (!book.isPinned) {
+    runFullReflow(false);
+  } else {
+    saveState();
+    renderActiveCabinet();
+    renderCatalog();
+  }
+  closeModal();
+  showToast('Карточка книги обновлена.');
+}
+
+function deleteBook(bookId) {
+  if (!confirm('Удалить эту книгу из каталога?')) return;
+  state.books = state.books.filter(b => b.id !== bookId);
+  runFullReflow(false);
+  closeModal();
+  showToast('Книга удалена.');
+}
+
+// ============================================================================
+// КАТАЛОГ, СОБРАНИЯ СОЧИНЕНИЙ И ДЕМО-ДАННЫЕ
+// ============================================================================
+function renderCollections() {
+  const el = document.getElementById('collections-list');
+  if (state.collections.length === 0) {
+    el.innerHTML = '<div class="muted">Собрания сочинений авторов и издательские серии можно завести здесь вручную или распознать по фото стопки книг.</div>';
+    return;
+  }
+
+  el.innerHTML = state.collections.map(col => {
+    const isPub = col.seriesType === 'publisher';
+    const vols = state.books
+      .filter(b => b.collectionId === col.id)
+      .sort((a, b) => (a.volumeNumber || 0) - (b.volumeNumber || 0));
+    const existingNums = new Set(vols.filter(v => v.volumeNumber).map(v => Number(v.volumeNumber)));
+    const maxVol = Math.max(Number(col.totalVolumes) || 0, ...existingNums, 0);
+    const missing = [];
+    if (maxVol > 0 && existingNums.size > 0) {
+      for (let i = 1; i <= maxVol; i++) {
+        if (!existingNums.has(i)) missing.push(i);
+      }
+    }
+
+    const typeBadge = isPub
+      ? `<span class="badge badge-deep">Издательская серия</span>`
+      : `<span class="badge badge-oversized">Собрание автора</span>`;
+
+    const authorsPreview = isPub
+      ? [...new Set(vols.map(v => v.author))].slice(0, 4).join(', ') || 'Разные авторы'
+      : col.author;
+
+    return `
+      <div style="padding:10px 0; border-bottom:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div>
+            <b>${escapeHtml(col.title)}</b>
+            ${typeBadge}
+          </div>
+          <span class="badge badge-eye">${escapeHtml(col.genre)}</span>
+        </div>
+        <div class="muted" style="margin-top:3px;">${escapeHtml(authorsPreview)} • Книг в каталоге: <b>${vols.length}</b>${maxVol > 0 ? ` из ${maxVol}` : ''}</div>
+        ${missing.length > 0
+          ? `<div style="font-size:12px; color:var(--terracotta); margin-top:3px;">Не хватает томов: № ${missing.join(', ')}</div>`
+          : (maxVol > 0 && vols.length >= maxVol
+              ? `<div style="font-size:12px; color:var(--sage); margin-top:3px;">Полный комплект на месте</div>`
+              : '')}
+      </div>
+    `;
+  }).join('');
+}
+
+function openCollectionModal() {
+  const genreOpts = state.settings.genreOrder.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+  openModal(`
+    <div class="card-header">
+      <div class="card-title">Новое собрание или издательская серия</div>
+      <button class="btn btn-sm" onclick="closeModal()">Закрыть</button>
+    </div>
+    <div class="field" style="margin-bottom:10px;">
+      <label>Тип многотомника *</label>
+      <select id="col-type" onchange="document.getElementById('col-author-field').style.display = this.value === 'publisher' ? 'none' : 'flex';">
+        <option value="author">Собрание сочинений одного автора</option>
+        <option value="publisher">Издательская / тематическая серия (разные авторы)</option>
+      </select>
+    </div>
+    <div class="field" style="margin-bottom:10px;">
+      <label>Название папки собрания или серии *</label>
+      <input type="text" id="col-title" placeholder="Например: Библиотека советской литературы" />
+    </div>
+    <div class="field" id="col-author-field" style="margin-bottom:10px;">
+      <label>Автор (для собрания сочинений автора) *</label>
+      <input type="text" id="col-author" placeholder="Толстой Л.Н." />
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Жанр</label>
+        <select id="col-genre">${genreOpts}</select>
+      </div>
+      <div class="field">
+        <label>Всего томов (0, если серия без лимита)</label>
+        <input type="number" id="col-total" min="0" max="200" value="10" />
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="createCollection()">Создать папку</button>
+  `);
+}
+
+function createCollection() {
+  const title = document.getElementById('col-title').value.trim();
+  const seriesType = document.getElementById('col-type').value;
+  const author = seriesType === 'publisher'
+    ? 'Разные авторы (серия)'
+    : document.getElementById('col-author').value.trim();
+  if (!title || (seriesType === 'author' && !author)) return showToast('Укажите название и автора');
+  state.collections.push({
+    id: 'col-' + Date.now(),
+    title,
+    seriesType,
+    author,
+    genre: document.getElementById('col-genre').value,
+    totalVolumes: Number(document.getElementById('col-total').value) || 0
+  });
+  saveState();
+  populateCollectionSelect();
+  renderCollections();
+  closeModal();
+  showToast(seriesType === 'publisher' ? 'Папка издательской серии создана.' : 'Папка собрания сочинений автора создана.');
+}
+
+function renderCatalog() {
+  const q = (document.getElementById('search-input')?.value || '').toLowerCase();
+  const gf = document.getElementById('filter-genre')?.value || '';
+
+  const filtered = state.books.filter(b => {
+    if (gf && b.genre !== gf) return false;
+    if (!q) return true;
+    return (b.title || '').toLowerCase().includes(q) ||
+           (b.author || '').toLowerCase().includes(q) ||
+           (b.annotation || '').toLowerCase().includes(q);
+  });
+
+  document.getElementById('catalog-count').textContent = filtered.length;
+  const list = document.getElementById('catalog-list');
+
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="muted" style="padding:12px 0;">Книг пока нет. Отсканируйте стопку книг или добавьте тестовый набор.</div>';
+    return;
+  }
+
+  list.innerHTML = filtered.slice(0, 150).map(b => {
+    const loc = b.cabinetId
+      ? `${b.cabinetId}, полка ${b.shelfNumber} (${rowLabelRu(b.rowPosition)})`
+      : `Отложена (${b.asideReason || 'негабарит по высоте'})`;
+    return `
+      <div class="book-item" onclick="openBookDetailModal('${b.id}')" style="cursor:pointer;">
+        <div>
+          <div class="book-item-title">${b.isPinned ? '[Закр.] ' : ''}${escapeHtml(b.title)}${b.volumeNumber ? ` (Том ${b.volumeNumber})` : ''}</div>
+          <div class="book-item-meta">${escapeHtml(b.author)} • ${escapeHtml(b.genre)}</div>
+          <div class="book-item-loc">${loc}</div>
+        </div>
+        <div class="muted">${bindingLabel(b.binding)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ============================================================================
+// ПОДБОРКА ДЛЯ ЧТЕНИЯ
+// ============================================================================
+function renderRecommendations() {
+  const member = getActiveMember();
+  const container = document.getElementById('recommendations-list');
+
+  if (state.books.length === 0) {
+    container.innerHTML = '<div class="muted">Добавьте книги в библиотеку и поставьте оценки, чтобы сформировать персональную подборку.</div>';
+    return;
+  }
+
+  const favGenres = {};
+  const favAuthors = {};
+  for (const b of state.books) {
+    const r = state.reviews[`${b.id}_${member.id}`];
+    if (r && (r.reaction === 'like' || r.rating >= 8)) {
+      favGenres[b.genre] = (favGenres[b.genre] || 0) + 3;
+      favAuthors[b.author] = (favAuthors[b.author] || 0) + 4;
+    }
+  }
+
+  const candidates = state.books.filter(b => {
+    const r = state.reviews[`${b.id}_${member.id}`];
+    return !r || r.status === 'unread' || r.status === 'want';
+  }).map(b => {
+    let score = 0;
+    const reasons = [];
+    const myRev = state.reviews[`${b.id}_${member.id}`];
+    if (myRev?.status === 'want') {
+      score += 50;
+      reasons.push('В вашем списке «Хочу прочитать»');
+    }
+    if (favAuthors[b.author]) {
+      score += favAuthors[b.author] * 10;
+      reasons.push(`Ваш любимый автор: ${b.author}`);
+    }
+    if (favGenres[b.genre]) {
+      score += favGenres[b.genre] * 8;
+      reasons.push(`Ваш любимый жанр: ${b.genre}`);
+    }
+    for (const other of state.members) {
+      if (other.id === member.id) continue;
+      const or = state.reviews[`${b.id}_${other.id}`];
+      if (or && (or.reaction === 'like' || or.rating >= 8)) {
+        score += 25;
+        reasons.push(`Рекомендует ${other.name}${or.rating ? ` (${or.rating}/10)` : ''}`);
+      }
+    }
+    return { book: b, score, reasons };
+  }).sort((a, b) => b.score - a.score).slice(0, 12);
+
+  if (candidates.length === 0) {
+    container.innerHTML = '<div class="muted">Все книги из текущего каталога уже прочитаны.</div>';
+    return;
+  }
+
+  container.innerHTML = candidates.map(({ book, reasons }) => `
+    <div class="book-item" onclick="openBookDetailModal('${book.id}')" style="cursor:pointer;">
+      <div>
+        <div class="book-item-title">${escapeHtml(book.title)}</div>
+        <div class="book-item-meta">${escapeHtml(book.author)} • ${escapeHtml(book.genre)}</div>
+        <div style="font-size:12px; color:var(--sage); margin-top:4px;">${reasons.join(' • ') || 'Новое поступление в библиотеку'}</div>
+        <div class="book-item-loc">Место: ${book.cabinetId || '?'}, полка ${book.shelfNumber || '?'} (${rowLabelRu(book.rowPosition)})</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ============================================================================
+// ПРОФИЛИ СЕМЬИ, ПРАВА, SUPABASE И РЕЗЕРВНОЕ КОПИРОВАНИЕ
+// ============================================================================
+function openProfileSwitcher() {
+  const listHtml = state.members.map(m => {
+    const active = m.id === state.activeMemberId;
+    const mono = (m.name || 'П').trim().charAt(0).toUpperCase();
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; background:var(--bg); border:1px solid ${active ? 'var(--cognac)' : 'var(--border)'}; border-radius:8px; margin-bottom:8px; cursor:pointer;" onclick="switchActiveMember('${m.id}')">
+        <div style="display:flex; align-items:center; gap:9px;">
+          <span class="avatar-monogram">${mono}</span>
+          <b>${escapeHtml(m.name)}</b>
+          ${m.role === 'admin' ? '<span class="badge badge-eye">Администратор</span>' : ''}
+        </div>
+        <div class="muted" style="font-weight:600; color:${active ? 'var(--cognac)' : 'var(--text-muted)'};">${active ? 'Активен' : 'Выбрать'}</div>
+      </div>
+    `;
+  }).join('');
+
+  openModal(`
+    <div class="card-header">
+      <div class="card-title">Выбор профиля читателя</div>
+      <button class="btn btn-sm" onclick="closeModal()">Закрыть</button>
+    </div>
+    ${listHtml}
+    <button class="btn btn-primary btn-block" onclick="closeModal(); openAddMemberModal();">+ Добавить члена семьи</button>
+  `);
+}
+
+function switchActiveMember(id) {
+  state.activeMemberId = id;
+  saveState();
+  renderTopBar();
+  renderRecommendations();
+  closeModal();
+  showToast(`Активный профиль: ${getActiveMember().name}`);
+}
+
+function openAddMemberModal() {
+  openModal(`
+    <div class="card-header">
+      <div class="card-title">Новый профиль члена семьи</div>
+      <button class="btn btn-sm" onclick="closeModal()">Закрыть</button>
+    </div>
+    <div class="field" style="margin-bottom:10px;">
+      <label>Имя участника *</label>
+      <input type="text" id="new-mem-name" placeholder="Например: Мама или Дмитрий" />
+    </div>
+    <label style="display:flex; align-items:center; gap:8px; font-size:13px; margin-bottom:14px; cursor:pointer;">
+      <input type="checkbox" id="new-mem-eye" style="width:auto;" />
+      Поднимать любимые книги этого участника на уровень глаз (полки 6–8)
+    </label>
+    <button class="btn btn-primary btn-block" onclick="addFamilyMember()">Создать профиль</button>
+  `);
+}
+
+function addFamilyMember() {
+  const name = document.getElementById('new-mem-name').value.trim();
+  if (!name) return showToast('Введите имя участника');
+  const prioritizeEyeLevel = Boolean(document.getElementById('new-mem-eye')?.checked);
+  const newM = {
+    id: 'mem-' + Date.now(),
+    name,
+    avatar: name.charAt(0).toUpperCase(),
+    role: 'member',
+    canScan: true,
+    canEdit: true,
+    canMove: true,
+    canConfig: false,
+    prioritizeEyeLevel
+  };
+  state.members.push(newM);
+  state.activeMemberId = newM.id;
+  saveState();
+  renderTopBar();
+  renderSettingsUI();
+  closeModal();
+  showToast(`Добавлен профиль: ${name}`);
+}
+
+function toggleMemberPerm(memberId, field) {
+  const admin = getActiveMember();
+  if (admin.role !== 'admin' && !admin.canConfig) {
+    return showToast('Изменять права может только Главный администратор');
+  }
+  const m = state.members.find(x => x.id === memberId);
+  if (!m) return;
+  if (m.role === 'admin' && field !== 'prioritizeEyeLevel') return;
+  m[field] = !m[field];
+  saveState();
+  renderSettingsUI();
+  if (field === 'prioritizeEyeLevel') {
+    runFullReflow(false);
+    showToast(m.prioritizeEyeLevel
+      ? `Любимые книги (${m.name}) теперь поднимаются на уровень глаз (полки 6–8).`
+      : `Оценки (${m.name}) больше не влияют на уровень глаз.`);
+  }
+}
+
+function renderSettingsUI() {
+  document.getElementById('set-ai-mode').value = String(state.settings.aiMode);
+  document.getElementById('set-gemini-key').value = state.settings.geminiApiKey || '';
+  document.getElementById('set-storage-mode').value = state.settings.storageMode || 'local';
+  document.getElementById('set-sb-url').value = state.settings.supabaseUrl || '';
+  document.getElementById('set-sb-key').value = state.settings.supabaseKey || '';
+  document.getElementById('set-two-rows').value = String(state.settings.twoRowsAlways);
+  document.getElementById('set-eye-min').value = state.settings.eyeLevelMin;
+  document.getElementById('set-eye-max').value = state.settings.eyeLevelMax;
+  document.getElementById('set-reserve').value = state.settings.reservePercent;
+  if (document.getElementById('set-series-together')) {
+    document.getElementById('set-series-together').value = String(state.settings.seriesTogether !== false);
+  }
+
+  const famEl = document.getElementById('family-list');
+  famEl.innerHTML = state.members.map(m => {
+    const mono = (m.name || 'П').trim().charAt(0).toUpperCase();
+    return `
+      <div style="padding:10px 0; border-bottom:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="avatar-monogram">${mono}</span>
+            <b>${escapeHtml(m.name)}</b>
+            ${m.role === 'admin' ? '<span class="badge badge-eye">Главный админ</span>' : ''}
+          </div>
+          <button class="btn btn-sm" onclick="switchActiveMember('${m.id}')">Выбрать</button>
+        </div>
+        <div class="pill-row">
+          <button class="chip-toggle ${m.prioritizeEyeLevel ? 'selected' : ''}" onclick="toggleMemberPerm('${m.id}', 'prioritizeEyeLevel')">Уровень глаз (полки 6–8)</button>
+          ${m.role !== 'admin' ? `
+            <button class="chip-toggle ${m.canScan ? 'selected' : ''}" onclick="toggleMemberPerm('${m.id}', 'canScan')">Сканирование</button>
+            <button class="chip-toggle ${m.canEdit ? 'selected' : ''}" onclick="toggleMemberPerm('${m.id}', 'canEdit')">Редактирование</button>
+            <button class="chip-toggle ${m.canMove ? 'selected' : ''}" onclick="toggleMemberPerm('${m.id}', 'canMove')">Перестановка</button>
+            <button class="chip-toggle ${m.canConfig ? 'selected' : ''}" onclick="toggleMemberPerm('${m.id}', 'canConfig')">Настройки</button>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function saveSettingsFromUI() {
+  state.settings.aiMode = document.getElementById('set-ai-mode').value === 'true';
+  state.settings.geminiApiKey = document.getElementById('set-gemini-key').value.trim();
+  state.settings.storageMode = document.getElementById('set-storage-mode').value;
+  state.settings.supabaseUrl = document.getElementById('set-sb-url').value.trim();
+  state.settings.supabaseKey = document.getElementById('set-sb-key').value.trim();
+  state.settings.twoRowsAlways = document.getElementById('set-two-rows').value === 'true';
+  state.settings.eyeLevelMin = Number(document.getElementById('set-eye-min').value) || 6;
+  state.settings.eyeLevelMax = Number(document.getElementById('set-eye-max').value) || 8;
+  state.settings.reservePercent = Number(document.getElementById('set-reserve').value) || 5;
+  if (document.getElementById('set-series-together')) {
+    state.settings.seriesTogether = document.getElementById('set-series-together').value === 'true';
+  }
+  saveState();
+  renderTopBar();
+  showToast('Настройки сохранены.');
+}
+
+function openGenreOrderModal() {
+  const rowsHtml = state.settings.genreOrder.map((g, idx) => `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:7px 0; border-bottom:1px solid var(--border);">
+      <div style="font-size:13px; flex:1;">
+        <b>${idx + 1}.</b> ${escapeHtml(g)}
+      </div>
+      <div style="display:flex; gap:4px;">
+        <button class="btn btn-sm" style="padding:3px 8px;" onclick="moveGenre(${idx}, -1)">Вверх</button>
+        <button class="btn btn-sm" style="padding:3px 8px;" onclick="moveGenre(${idx}, 1)">Вниз</button>
+      </div>
+    </div>
+  `).join('');
+
+  openModal(`
+    <div class="card-header">
+      <div class="card-title">Порядок жанров в шкафах</div>
+      <button class="btn btn-sm" onclick="closeModal()">Готово</button>
+    </div>
+    <p class="muted" style="margin-bottom:10px;">Жанр — главный уровень иерархии. Книги, собрания сочинений и любимые издания всегда остаются внутри своего жанра, а сами жанры идут строго в этом порядке:</p>
+    ${rowsHtml}
+  `);
+}
+
+function moveGenre(idx, delta) {
+  const target = idx + delta;
+  if (target < 0 || target >= state.settings.genreOrder.length) return;
+  const arr = state.settings.genreOrder;
+  [arr[idx], arr[target]] = [arr[target], arr[idx]];
+  saveState();
+  populateGenreSelects();
+  openGenreOrderModal();
+}
+
+function setOversizedShelfForGenre(genre, shelfKey) {
+  if (!state.settings.oversizedPinnedShelves) state.settings.oversizedPinnedShelves = {};
+  if (shelfKey) state.settings.oversizedPinnedShelves[genre] = shelfKey;
+  else delete state.settings.oversizedPinnedShelves[genre];
+  saveState();
+  showToast(`Полка для больших книг (${genre}) обновлена.`);
+}
+
+let _syncTimer = null;
+function pushToSupabaseDebounced() {
+  clearTimeout(_syncTimer);
+  _syncTimer = setTimeout(() => syncWithSupabase(true), 1500);
+}
+
+async function syncWithSupabase(pushOnly = false) {
+  const { supabaseUrl, supabaseKey } = state.settings;
+  if (!supabaseUrl || !supabaseKey) return showToast('Укажите Supabase URL и Key');
+  const headers = {
+    'apikey': supabaseKey,
+    'Authorization': `Bearer ${supabaseKey}`,
+    'Content-Type': 'application/json',
+    'Prefer': 'resolution=merge-duplicates'
+  };
+
+  try {
+    if (state.books.length > 0) {
+      const payload = state.books.map(b => ({
+        id: b.id,
+        title: b.title,
+        author: b.author,
+        genre: b.genre,
+        annotation: b.annotation || '',
+        height_cm: b.height,
+        width_cm: b.width,
+        thickness_cm: b.thickness,
+        binding: b.binding,
+        collection_id: b.collectionId,
+        volume_number: b.volumeNumber,
+        cabinet_id: b.cabinetId,
+        shelf_number: b.shelfNumber,
+        row_position: b.rowPosition,
+        is_pinned: b.isPinned
+      }));
+      await fetch(`${supabaseUrl}/rest/v1/books`, { method: 'POST', headers, body: JSON.stringify(payload) });
+    }
+
+    if (!pushOnly) {
+      const resp = await fetch(`${supabaseUrl}/rest/v1/books?select=*`, { headers });
+      if (resp.ok) {
+        const remoteBooks = await resp.json();
+        if (remoteBooks.length > 0) {
+          state.books = remoteBooks.map(r => ({
+            id: r.id,
+            title: r.title,
+            author: r.author,
+            genre: r.genre,
+            annotation: r.annotation,
+            height: Number(r.height_cm) || 21,
+            width: Number(r.width_cm) || 14,
+            thickness: Number(r.thickness_cm) || 2.5,
+            binding: r.binding || 'normal',
+            collectionId: r.collection_id,
+            volumeNumber: r.volume_number,
+            cabinetId: r.cabinet_id,
+            shelfNumber: r.shelf_number,
+            rowPosition: r.row_position || 'front',
+            isPinned: !!r.is_pinned
+          }));
+          saveState();
+          renderActiveCabinet();
+          renderCatalog();
+          renderTopBar();
+        }
+        showToast('Синхронизация с семейной базой выполнена.');
+      }
+    }
+  } catch (e) {
+    showToast('Нет связи с облачной базой. Данные сохранены локально.');
+  }
+}
+
+function copyInviteLink() {
+  const { supabaseUrl, supabaseKey, geminiApiKey } = state.settings;
+  if (!supabaseUrl || !supabaseKey) {
+    return showToast('Сначала подключите Supabase URL и Key');
+  }
+  const url = `${window.location.origin}${window.location.pathname}?sb_url=${encodeURIComponent(supabaseUrl)}&sb_key=${encodeURIComponent(supabaseKey)}&ai_key=${encodeURIComponent(geminiApiKey || '')}`;
+  navigator.clipboard?.writeText(url);
+  showToast('Ссылка-приглашение для семьи скопирована.');
+}
+
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `library-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  showToast('Резервная копия сохранена.');
+}
+
+function importBackup(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (parsed.books) {
+        state = { ...state, ...parsed };
+        saveState();
+        initApp();
+        showToast(`Восстановлено книг: ${state.books.length}`);
+      }
+    } catch (_) {
+      showToast('Неверный формат файла резервной копии.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function mergeBooksBatch(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      const incomingBooks = Array.isArray(parsed) ? parsed : (parsed.books || []);
+      const incomingCols = Array.isArray(parsed.collections) ? parsed.collections : [];
+
+      for (const col of incomingCols) {
+        if (!state.collections.find(c => c.id === col.id || (c.title === col.title && c.author === col.author))) {
+          state.collections.push(col);
+        }
+      }
+
+      let addedCount = 0;
+      for (const b of incomingBooks) {
+        if (!state.books.find(existing => existing.id === b.id)) {
+          state.books.push({
+            id: b.id || ('batch-' + Date.now() + '-' + addedCount),
+            title: b.title || 'Без названия',
+            author: b.author || 'Автор неизвестен',
+            genre: state.settings.genreOrder.includes(b.genre) ? b.genre : DEFAULT_GENRES[0],
+            collectionId: b.collectionId || null,
+            volumeNumber: b.volumeNumber || null,
+            height: Number(b.height || b.height_cm) || 21.0,
+            width: Number(b.width || b.width_cm) || 14.0,
+            thickness: Number(b.thickness || b.thickness_cm) || 2.5,
+            binding: b.binding || 'normal',
+            annotation: b.annotation || '',
+            isPinned: !!b.isPinned
+          });
+          addedCount++;
+        }
+      }
+
+      populateCollectionSelect();
+      runFullReflow(true);
+      renderCollections();
+      showToast(`Добавлено книг из пакета: ${addedCount} шт.`);
+    } catch (err) {
+      showToast('Ошибка чтения JSON-пакета книг.');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ============================================================================
+// ПАКЕТНОЕ РАСПОЗНАВАНИЕ СТОПКИ КНИГ (ПРЕДЗАПОЛНЕННЫЙ СПИСОК)
+// ============================================================================
+function openBatchStackReview(booksList) {
+  state.batchItems = booksList.map((info, idx) => {
+    const isSeries = Boolean(info.is_collected_works || info.series_name);
+    const seriesType = isSeries ? (info.series_type === 'publisher' ? 'publisher' : 'author') : 'none';
+    return {
+      tempId: 'tmp-' + Date.now() + '-' + idx,
+      title: info.title || '',
+      author: info.author || '',
+      genre: state.settings.genreOrder.includes(info.genre) ? info.genre : DEFAULT_GENRES[0],
+      isSeries,
+      seriesType,
+      seriesName: isSeries ? (info.series_name || (seriesType === 'publisher' ? 'Издательская серия' : `Собрание сочинений (${info.author || 'без автора'})`)) : '',
+      volumeNumber: isSeries ? (Number(info.volume_number) || null) : null,
+      height: Number(info.height_cm) || 21.0,
+      width: Number(info.width_cm) || 14.0,
+      thickness: Number(info.thickness_cm) || 2.5,
+      binding: info.binding || 'normal',
+      annotation: info.annotation || '',
+      status: 'unread',
+      reaction: 'none',
+      rating: 0
+    };
+  });
+
+  document.getElementById('book-form').style.display = 'none';
+  document.getElementById('batch-stack-container').style.display = 'block';
+  renderBatchStack();
+}
+
+function clearBatchStack() {
+  state.batchItems = [];
+  document.getElementById('batch-stack-container').style.display = 'none';
+  document.getElementById('book-form').style.display = 'block';
+}
+
+function addEmptyBatchRow() {
+  state.batchItems.push({
+    tempId: 'tmp-' + Date.now(),
+    title: '',
+    author: '',
+    genre: DEFAULT_GENRES[0],
+    isSeries: false,
+    seriesType: 'none',
+    seriesName: '',
+    volumeNumber: null,
+    height: 21.0,
+    width: 14.0,
+    thickness: 2.5,
+    binding: 'normal',
+    annotation: '',
+    status: 'unread',
+    reaction: 'none',
+    rating: 0
+  });
+  renderBatchStack();
+}
+
+function removeBatchItem(idx) {
+  state.batchItems.splice(idx, 1);
+  if (state.batchItems.length === 0) {
+    clearBatchStack();
+  } else {
+    renderBatchStack();
+  }
+}
+
+function updateBatchField(idx, field, val) {
+  if (!state.batchItems[idx]) return;
+  state.batchItems[idx][field] = val;
+  if (field === 'seriesType') {
+    state.batchItems[idx].isSeries = (val !== 'none');
+    if (val === 'author' && !state.batchItems[idx].seriesName) {
+      state.batchItems[idx].seriesName = `Собрание сочинений (${state.batchItems[idx].author || 'новая папка'})`;
+    } else if (val === 'publisher' && !state.batchItems[idx].seriesName) {
+      state.batchItems[idx].seriesName = 'Издательская серия';
+    }
+    renderBatchStack();
+  }
+}
+
+function toggleBatchSeriesMode(idx, targetType) {
+  const item = state.batchItems[idx];
+  if (!item) return;
+  if (item.isSeries && item.seriesType === targetType) {
+    item.isSeries = false;
+    item.seriesType = 'none';
+  } else {
+    item.isSeries = true;
+    item.seriesType = targetType;
+    if (!item.seriesName) {
+      item.seriesName = targetType === 'publisher'
+        ? 'Библиотека советской литературы'
+        : `Собрание сочинений (${item.author || 'новая папка'})`;
+    }
+  }
+  renderBatchStack();
+}
+
+function toggleBatchQuickReaction(idx, reaction) {
+  const item = state.batchItems[idx];
+  if (!item) return;
+  item.reaction = item.reaction === reaction ? 'none' : reaction;
+  if (item.reaction === 'like' && item.status === 'unread') {
+    item.status = 'read';
+  }
+  renderBatchStack();
+}
+
+function toggleBatchQuickStatus(idx, status) {
+  const item = state.batchItems[idx];
+  if (!item) return;
+  item.status = item.status === status ? 'unread' : status;
+  renderBatchStack();
+}
+
+function cycleBatchBinding(idx) {
+  const item = state.batchItems[idx];
+  if (!item) return;
+  const order = ['normal', 'beautiful', 'worn'];
+  item.binding = order[(order.indexOf(item.binding) + 1) % order.length];
+  renderBatchStack();
+}
+
+function renderBatchStack() {
+  document.getElementById('batch-count').textContent = state.batchItems.length;
+  const container = document.getElementById('batch-items-list');
+  const genreOpts = (selected) => state.settings.genreOrder.map(g =>
+    `<option value="${escapeHtml(g)}" ${g === selected ? 'selected' : ''}>${escapeHtml(g)}</option>`
+  ).join('');
+
+  container.innerHTML = state.batchItems.map((item, idx) => {
+    const bindLabel = item.binding === 'beautiful' ? 'Красивый переплёт' : item.binding === 'worn' ? 'Потрёпанный' : 'Обычный переплёт';
+    const isPub = item.isSeries && item.seriesType === 'publisher';
+    const isAuthCol = item.isSeries && item.seriesType !== 'publisher';
+    const tagText = isPub
+      ? `Серия издания: ${escapeHtml(item.seriesName || 'Серия')}${item.volumeNumber ? ` (Вып.${item.volumeNumber})` : ''}`
+      : `Собр. соч. автора: ${escapeHtml(item.seriesName || 'Папка')}${item.volumeNumber ? ` (Т.${item.volumeNumber})` : ''}`;
+
+    return `
+      <div class="batch-item-card ${item.isSeries ? 'is-series' : ''}">
+        <div class="batch-item-top">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="batch-num">#${idx + 1}</span>
+            ${item.isSeries ? `<span class="series-tag ${isPub ? 'publisher-tag' : ''}">${tagText}</span>` : ''}
+          </div>
+          <button type="button" class="btn btn-sm" style="padding:2px 8px;" onclick="removeBatchItem(${idx})" title="Убрать из стопки">Убрать</button>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:6px;">
+          <input type="text" value="${escapeHtml(item.title)}" placeholder="Название книги" onchange="updateBatchField(${idx}, 'title', this.value)" />
+          <input type="text" value="${escapeHtml(item.author)}" placeholder="Автор" onchange="updateBatchField(${idx}, 'author', this.value)" />
+          <select onchange="updateBatchField(${idx}, 'genre', this.value)">${genreOpts(item.genre)}</select>
+        </div>
+
+        <div class="quick-pills">
+          <button type="button" class="q-pill ${item.reaction === 'like' ? 'active-like' : ''}" onclick="toggleBatchQuickReaction(${idx}, 'like')">Люблю</button>
+          <button type="button" class="q-pill ${item.status === 'want' ? 'active-want' : ''}" onclick="toggleBatchQuickStatus(${idx}, 'want')">Хочу прочитать</button>
+          <button type="button" class="q-pill ${item.status === 'read' ? 'active-read' : ''}" onclick="toggleBatchQuickStatus(${idx}, 'read')">Прочитано</button>
+          <button type="button" class="q-pill ${item.reaction === 'dislike' ? 'active-dislike' : ''}" onclick="toggleBatchQuickReaction(${idx}, 'dislike')">Не моё</button>
+          <button type="button" class="q-pill ${isAuthCol ? 'active-series' : ''}" onclick="toggleBatchSeriesMode(${idx}, 'author')">Собр. соч. автора</button>
+          <button type="button" class="q-pill ${isPub ? 'active-pub-series' : ''}" onclick="toggleBatchSeriesMode(${idx}, 'publisher')">Издательская серия</button>
+          <button type="button" class="q-pill ${item.binding !== 'normal' ? 'active-bind' : ''}" onclick="cycleBatchBinding(${idx})">${bindLabel}</button>
+          <input type="number" min="0" max="10" value="${item.rating || ''}" placeholder="1–10" title="Оценка 1–10" style="width:62px; padding:4px 6px; font-size:11px;" onchange="updateBatchField(${idx}, 'rating', Number(this.value) || 0)" />
+        </div>
+
+        ${item.isSeries ? `
+          <div class="series-inline-box">
+            <input type="text" list="collections-datalist" value="${escapeHtml(item.seriesName)}" placeholder="${isPub ? 'Название серии (напр. Библиотека советской литературы)' : 'Название собрания сочинений автора'}" onchange="updateBatchField(${idx}, 'seriesName', this.value)" />
+            <input type="number" min="1" max="200" value="${item.volumeNumber || ''}" placeholder="Том" title="Номер тома / выпуска" onchange="updateBatchField(${idx}, 'volumeNumber', Number(this.value) || null)" />
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function saveAllBatchBooks() {
+  const member = getActiveMember();
+  if (!member.canScan && member.role !== 'admin') {
+    return showToast('У вашего профиля нет прав на добавление книг.');
+  }
+
+  const addedBooks = [];
+  state.batchItems.forEach((item, idx) => {
+    if (!item.title.trim()) return;
+    const sType = item.seriesType === 'publisher' ? 'publisher' : 'author';
+    const collectionId = item.isSeries
+      ? getOrCreateCollectionFolder(
+          item.seriesName || (sType === 'publisher' ? 'Издательская серия' : `Собрание сочинений (${item.author})`),
+          item.author,
+          item.genre,
+          item.volumeNumber,
+          sType
+        )
+      : null;
+
+    const book = {
+      id: 'book-' + Date.now() + '-' + idx,
+      title: item.title.trim(),
+      author: item.author.trim() || 'Автор неизвестен',
+      genre: item.genre,
+      collectionId,
+      volumeNumber: item.isSeries ? (Number(item.volumeNumber) || null) : null,
+      height: Number(item.height) || 21.0,
+      width: Number(item.width) || 14.0,
+      thickness: Number(item.thickness) || 2.5,
+      binding: item.binding || 'normal',
+      annotation: item.annotation || '',
+      cabinetId: null,
+      shelfNumber: null,
+      rowPosition: 'front',
+      isPinned: false,
+      createdAt: new Date().toISOString()
+    };
+
+    state.books.push(book);
+    state.reviews[`${book.id}_${member.id}`] = {
+      status: item.status || 'unread',
+      reaction: item.reaction || 'none',
+      rating: Number(item.rating) || 0
+    };
+    addedBooks.push(book);
+  });
+
+  if (addedBooks.length === 0) {
+    return showToast('Заполните название хотя бы у одной книги.');
+  }
+
+  const { shifts } = runFullReflow(false);
+  renderCollections();
+  clearBatchStack();
+
+  const banner = document.getElementById('just-placed-box');
+  const header = document.getElementById('just-placed-header');
+  const coords = document.getElementById('just-placed-coords');
+  const details = document.getElementById('just-placed-details');
+  banner.style.display = 'block';
+
+  header.textContent = `Добавлено книг из стопки: ${addedBooks.length} шт.`;
+  coords.textContent = 'Распределение по шкафам:';
+  details.innerHTML = addedBooks.map(b => {
+    const loc = b.cabinetId ? `<b>${b.cabinetId} → Полка ${b.shelfNumber}</b> (${rowLabelRu(b.rowPosition)})` : `Отложить отдельно (${b.asideReason || 'не хватило места'})`;
+    const colObj = b.collectionId ? state.collections.find(c => c.id === b.collectionId) : null;
+    const colBadge = colObj ? (colObj.seriesType === 'publisher' ? ` • Серия: ${escapeHtml(colObj.title)}` : ` • Собр. соч.: ${escapeHtml(colObj.title)}`) : '';
+    return `<div class="placed-batch-row"><b>${escapeHtml(b.title)}</b> (${escapeHtml(b.author)}) → ${loc}${colBadge}</div>`;
+  }).join('') + (shifts.length > 0 ? `<div style="margin-top:6px; color:var(--cognac);">Сдвинулось ранее стоявших книг: ${shifts.length}. <a href="#" style="color:var(--brown-espresso); font-weight:700;" onclick="openShiftPlanModal(window._lastShifts); return false;">Посмотреть план сдвига</a></div>` : '');
+  window._lastShifts = shifts;
+
+  if (addedBooks[0]?.cabinetId) {
+    state.selectedCabinetId = addedBooks[0].cabinetId;
+  }
+}
+
+// ============================================================================
+// ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ И ДЕМО-ЗАПОЛНЕНИЕ
+// ============================================================================
+function populateGenreSelects() {
+  const opts = state.settings.genreOrder.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+  document.getElementById('f-genre').innerHTML = opts;
+  document.getElementById('filter-genre').innerHTML = `<option value="">Все жанры</option>` + opts;
+}
+
+function populateCollectionSelect() {
+  const dl = document.getElementById('collections-datalist');
+  if (dl) {
+    dl.innerHTML = state.collections.map(c => `<option value="${escapeHtml(c.title)}"></option>`).join('');
+  }
+}
+
+function getGenreColor(genre) {
+  const idx = state.settings.genreOrder.indexOf(genre);
+  return GENRE_COLORS[(idx >= 0 ? idx : 0) % GENRE_COLORS.length];
+}
+
+function rowLabelRu(row) {
+  if (row === 'back') return 'задний ряд';
+  if (row === 'aside') return 'отложено отдельно';
+  return 'передний ряд';
+}
+
+function statusLabelRu(s) {
+  return { read: 'Прочитано', reading: 'Читаю', want: 'Хочу прочитать', unread: 'Не прочитано' }[s] || s;
+}
+
+function bindingLabel(b) {
+  return { beautiful: 'Красивый', worn: 'Потрёпанный', normal: 'Обычный' }[b] || '';
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function openModal(html) {
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-backdrop').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-backdrop').classList.remove('open');
+}
+
+function closeModalOnBackdrop(e) {
+  if (e.target.id === 'modal-backdrop') closeModal();
+}
+
+function seedDemoBooks() {
+  const colAuthorId = 'col-dostoevsky';
+  if (!state.collections.find(c => c.id === colAuthorId)) {
+    state.collections.push({
+      id: colAuthorId,
+      title: 'Собрание сочинений в 10 томах (1956 г.)',
+      seriesType: 'author',
+      author: 'Достоевский Ф.М.',
+      genre: 'Классика русская',
+      totalVolumes: 10
+    });
+  }
+
+  const colPubId = 'col-soviet-series';
+  if (!state.collections.find(c => c.id === colPubId)) {
+    state.collections.push({
+      id: colPubId,
+      title: 'Библиотека советской литературы',
+      seriesType: 'publisher',
+      author: 'Разные авторы (серия)',
+      genre: 'Классика русская',
+      totalVolumes: 0
+    });
+  }
+
+  const samples = [
+    { title: 'Преступление и наказание', author: 'Достоевский Ф.М.', genre: 'Классика русская', collectionId: colAuthorId, volumeNumber: 5, height: 21.5, width: 14.0, thickness: 3.2, binding: 'beautiful', reaction: 'like', rating: 10 },
+    { title: 'Идиот', author: 'Достоевский Ф.М.', genre: 'Классика русская', collectionId: colAuthorId, volumeNumber: 6, height: 21.5, width: 14.0, thickness: 3.4, binding: 'beautiful', reaction: 'like', rating: 9 },
+    { title: 'Братья Карамазовы', author: 'Достоевский Ф.М.', genre: 'Классика русская', collectionId: colAuthorId, volumeNumber: 9, height: 21.5, width: 14.0, thickness: 3.8, binding: 'worn', reaction: 'none', rating: 0 },
+    { title: 'Тихий Дон', author: 'Шолохов М.А.', genre: 'Классика русская', collectionId: colPubId, volumeNumber: 1, height: 21.0, width: 14.0, thickness: 3.5, binding: 'beautiful', reaction: 'like', rating: 9 },
+    { title: 'Молодая гвардия', author: 'Фадеев А.А.', genre: 'Классика русская', collectionId: colPubId, volumeNumber: 2, height: 21.0, width: 14.0, thickness: 3.1, binding: 'normal', reaction: 'none', rating: 0 },
+    { title: 'Русский лес', author: 'Леонов Л.М.', genre: 'Классика русская', collectionId: colPubId, volumeNumber: 3, height: 21.0, width: 14.0, thickness: 3.3, binding: 'normal', reaction: 'none', rating: 0 },
+    { title: 'Мастер и Маргарита', author: 'Булгаков М.А.', genre: 'Классика русская', height: 21.0, width: 13.5, thickness: 2.8, binding: 'beautiful', reaction: 'like', rating: 10 },
+    { title: 'Граф Монте-Кристо', author: 'Дюма А.', genre: 'Классика зарубежная', height: 22.0, width: 14.5, thickness: 4.5, binding: 'beautiful', reaction: 'like', rating: 9 },
+    { title: 'Властелин Колец: Братство Кольца', author: 'Толкин Дж.Р.Р.', genre: 'Фэнтези', height: 21.5, width: 14.0, thickness: 3.0, binding: 'beautiful', reaction: 'like', rating: 10 },
+    { title: 'Дюна', author: 'Герберт Ф.', genre: 'Фантастика', height: 21.0, width: 14.0, thickness: 3.6, binding: 'normal', status: 'want', rating: 0 },
+    { title: 'Наруто. Том 1 (покетбук)', author: 'Кисимото М.', genre: 'Манга и комиксы', height: 18.0, width: 12.0, thickness: 1.6, binding: 'normal', reaction: 'like', rating: 8 },
+    { title: 'Большой атлас анатомии человека (формат А4, на 1-ю полку)', author: 'Сапин М.Р.', genre: 'Медицина и здоровье', height: 29.5, width: 21.5, thickness: 3.0, binding: 'beautiful', reaction: 'like', rating: 9 }
+  ];
+
+  const member = getActiveMember();
+  samples.forEach((s, i) => {
+    const id = 'demo-' + Date.now() + '-' + i;
+    state.books.push({
+      id,
+      title: s.title,
+      author: s.author,
+      genre: s.genre,
+      collectionId: s.collectionId || null,
+      volumeNumber: s.volumeNumber || null,
+      height: s.height,
+      width: s.width,
+      thickness: s.thickness,
+      binding: s.binding,
+      annotation: 'Тестовая книга для проверки расстановки по шкафам П1–П11.',
+      isPinned: false
+    });
+    state.reviews[`${id}_${member.id}`] = {
+      status: s.status || 'read',
+      reaction: s.reaction || 'none',
+      rating: s.rating || 0
+    };
+  });
+
+  populateCollectionSelect();
+  runFullReflow(false);
+  renderCollections();
+  showToast('Добавлено 12 тестовых книг (включая собрание автора и издательскую серию).');
+}
+
+window.addEventListener('DOMContentLoaded', initApp);

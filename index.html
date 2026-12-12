@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#F6F2EA" />
+  <title>Домашняя Библиотека — П1–П11</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+</head>
+<body>
+
+  <!-- Верхняя панель -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">Библиотека П1–П11</div>
+        <div class="brand-sub" id="sync-status-label">Локально на устройстве • 90 полок</div>
+      </div>
+    </div>
+    <div class="topbar-controls">
+      <button id="toggle-ai-btn" class="mode-pill ai-on" title="Переключить режим сканера">
+        <span class="status-dot"></span>
+        <span id="toggle-ai-text">ИИ: Вкл</span>
+      </button>
+      <button id="active-profile-btn" class="profile-btn" onclick="openProfileSwitcher()">
+        <span class="avatar-monogram" id="active-profile-avatar">А</span>
+        <span id="active-profile-name">Анастасия</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast"></div>
+
+  <main class="container">
+
+    <!-- ВКЛАДКА 1: СКАНЕР И ДОБАВЛЕНИЕ -->
+    <section id="tab-scan" class="tab-panel active">
+      <div class="segmented">
+        <button id="scan-mode-place" class="active" onclick="setScanPurpose('place')">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          Поставить в шкаф
+        </button>
+        <button id="scan-mode-info" onclick="setScanPurpose('info')">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          Узнать о книге
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" id="scanner-card-title">Сфотографируйте одну книгу или стопку книг</div>
+            <div class="muted" id="scanner-mode-hint">Режим Gemini AI: распознаёт стопки книг, собрания сочинений и старые издания</div>
+          </div>
+        </div>
+
+        <div class="scanner-zone">
+          <div class="scanner-icon-circle" aria-hidden="true">
+            <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </div>
+          <div class="muted">Сделайте снимок обложки, стопки из 5–15 книг или отсканируйте штрихкод ISBN</div>
+          <div class="scanner-actions">
+            <label class="btn btn-primary" style="cursor:pointer;">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              Сделать фото
+              <input type="file" id="camera-input" accept="image/*" capture="environment" hidden onchange="handleImageUpload(event)" />
+            </label>
+            <label class="btn" style="cursor:pointer;">
+              <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              Из галереи
+              <input type="file" id="gallery-input" accept="image/*" hidden onchange="handleImageUpload(event)" />
+            </label>
+            <button class="btn" onclick="toggleBarcodeScanner()">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14"/></svg>
+              Штрихкод ISBN
+            </button>
+          </div>
+          <video id="barcode-video" playsinline></video>
+          <img id="cover-preview" class="preview-img" alt="Предпросмотр" />
+          <div id="scan-progress" class="muted" style="margin-top:10px; font-weight:600; color:var(--cognac);"></div>
+        </div>
+
+        <!-- Пакетный список распознанной стопки книг -->
+        <div id="batch-stack-container" class="batch-stack-box" style="display:none;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Распознано книг в стопке: <span id="batch-count">0</span></div>
+              <div class="muted">Данные заполнены автоматически. Отметьте предпочтения или отредактируйте любое поле:</div>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="clearBatchStack()">Закрыть</button>
+          </div>
+          <div id="batch-items-list"></div>
+          <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-block" onclick="saveAllBatchBooks()">Сохранить всю стопку и показать места на полках</button>
+            <button type="button" class="btn btn-sm" onclick="addEmptyBatchRow()">+ Добавить позицию в список</button>
+          </div>
+        </div>
+
+        <!-- Результат «Узнать о книге» -->
+        <div id="lookup-only-result" style="display:none;" class="placement-banner">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span class="badge badge-eye" id="lookup-genre-badge">Жанр</span>
+            <span class="muted" id="lookup-in-library-badge"></span>
+          </div>
+          <h3 id="lookup-title" style="font-family:Georgia,serif; margin:6px 0 2px; color:var(--brown-espresso);"></h3>
+          <div id="lookup-author" class="muted" style="margin-bottom:8px;"></div>
+          <p id="lookup-annotation" style="font-size:13px; margin-bottom:10px;"></p>
+          <button class="btn btn-primary btn-sm" onclick="convertLookupToAdd()">Добавить эту книгу в шкаф</button>
+        </div>
+
+        <!-- Форма одной книги -->
+        <form id="book-form" onsubmit="saveBookFromForm(event)">
+          <div class="form-grid">
+            <div class="field">
+              <label>Название книги *</label>
+              <input type="text" id="f-title" required placeholder="Например: Мастер и Маргарита" />
+            </div>
+            <div class="field">
+              <label>Автор *</label>
+              <input type="text" id="f-author" required placeholder="Булгаков М.А." list="authors-datalist" />
+              <datalist id="authors-datalist"></datalist>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label>Жанр / Раздел *</label>
+              <select id="f-genre" required></select>
+            </div>
+            <div class="field">
+              <label style="display:flex; align-items:center; gap:6px; cursor:pointer; color:var(--brass);">
+                <input type="checkbox" id="f-is-series" style="width:auto;" onchange="toggleSingleSeriesBox()" />
+                Входит в собрание или серию
+              </label>
+              <div id="single-series-inputs" style="display:none; margin-top:4px;">
+                <select id="f-series-type" style="margin-bottom:5px;">
+                  <option value="author">Собрание сочинений автора (один автор)</option>
+                  <option value="publisher">Издательская / тематическая серия (разные авторы)</option>
+                </select>
+                <input type="text" id="f-series-name" list="collections-datalist" placeholder="Например: Библиотека советской литературы" />
+                <datalist id="collections-datalist"></datalist>
+              </div>
+            </div>
+            <div class="field" id="volume-field" style="display:none;">
+              <label>Номер тома / выпуска</label>
+              <input type="number" id="f-volume" min="1" max="200" placeholder="1" />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label>Высота (см)</label>
+              <input type="number" id="f-height" step="0.1" value="21.0" />
+            </div>
+            <div class="field">
+              <label>Ширина / Глубина (см)</label>
+              <input type="number" id="f-width" step="0.1" value="14.0" />
+            </div>
+            <div class="field">
+              <label>Толщина корешка (см)</label>
+              <input type="number" id="f-thickness" step="0.1" value="2.5" />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label>Состояние переплёта</label>
+              <select id="f-binding">
+                <option value="beautiful">Красивый переплёт (в передний ряд)</option>
+                <option value="normal" selected>Обычный переплёт</option>
+                <option value="worn">Потрёпанный (во второй ряд)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Статус (<span id="form-member-label">Анастасия</span>)</label>
+              <select id="f-status">
+                <option value="unread">Не прочитано</option>
+                <option value="want">Хочу прочитать (на нижнюю полку)</option>
+                <option value="reading">Читаю сейчас</option>
+                <option value="read">Прочитано</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Впечатление и оценка (1–10)</label>
+              <div style="display:flex; gap:6px;">
+                <select id="f-reaction">
+                  <option value="none">Без оценки</option>
+                  <option value="like">Понравилось (на уровень глаз)</option>
+                  <option value="neutral">Нейтрально</option>
+                  <option value="dislike">Не понравилось (наверх)</option>
+                </select>
+                <input type="number" id="f-rating" min="0" max="10" value="0" style="width:72px;" title="Оценка от 1 до 10" />
+              </div>
+            </div>
+          </div>
+
+          <div class="field" style="margin-bottom:12px;">
+            <label>Краткая аннотация</label>
+            <textarea id="f-annotation" rows="2" placeholder="Краткое описание содержания..."></textarea>
+          </div>
+
+          <div style="display:flex; gap:8px;">
+            <button type="submit" class="btn btn-primary btn-block">Сохранить и показать место на полке</button>
+            <button type="button" class="btn" onclick="resetBookForm()">Очистить</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Результат расстановки -->
+      <div id="just-placed-box" class="placement-banner" style="display:none;">
+        <div class="muted" id="just-placed-header">Книга добавлена. Рекомендуемое место:</div>
+        <div class="placement-coords" id="just-placed-coords">Шкаф П3 → Полка 6 → Передний ряд</div>
+        <div id="just-placed-details" style="font-size:13px; margin-bottom:10px;"></div>
+        <button class="btn btn-sm" onclick="jumpToCabinetFromPlaced()">Открыть схему шкафа</button>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 2: ШКАФЫ П1–П11 -->
+    <section id="tab-shelves" class="tab-panel">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="stat-total-books">0</div>
+          <div class="stat-lbl">Книг в базе</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-fill-pct">0%</div>
+          <div class="stat-lbl">Заполнено места</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-unplaced">0</div>
+          <div class="stat-lbl">Без места</div>
+        </div>
+      </div>
+
+      <!-- Книги, для которых не хватило места на полках -->
+      <div id="oversized-aside-card" class="card" style="display:none; border-color:var(--terracotta); background:var(--terracotta-soft);">
+        <div class="card-header" style="margin-bottom:6px;">
+          <div>
+            <div class="card-title" style="color:var(--terracotta);">Книги без свободного места на полках</div>
+            <div class="muted">Самая первая (верхняя) полка №1 в каждом шкафу не имеет ограничений по высоте и вмещает самые высокие книги. Сюда попадают только книги, для которых закончилась длина/глубина полок:</div>
+          </div>
+        </div>
+        <div id="oversized-aside-list"></div>
+      </div>
+
+      <div class="cabinet-strip" id="cabinet-strip"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" id="cab-detail-title">Шкаф П1</div>
+            <div class="muted" id="cab-detail-specs">6 полок • Глубина 13.2 см • Длина 74.5 см</div>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="runFullReflow(true)">Пересчитать расстановку</button>
+        </div>
+        <div class="muted" style="margin-bottom:12px;">
+          Нумерация: <b>1 — самая верхняя полка (без ограничений по высоте, ширина по размерам шкафа)</b>, <b>9 — нижняя</b>. Акцентная рамка слева обозначает <b>уровень глаз (полки 6–8)</b>. Нажмите на корешок, чтобы переставить или закрепить книгу.
+        </div>
+        <div id="shelves-container"></div>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 3: КАТАЛОГ И СОБРАНИЯ СОЧИНЕНИЙ -->
+    <section id="tab-catalog" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Собрания сочинений и издательские серии</div>
+            <div class="muted">Раздельно учитываются собрания сочинений одного автора и тематические/издательские серии разных авторов (внутри своего жанра)</div>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="openCollectionModal()">+ Новое собрание</button>
+        </div>
+        <div id="collections-list" class="muted">Пока нет заведённых собраний сочинений.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Весь каталог (<span id="catalog-count">0</span>)</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <label class="btn btn-sm btn-primary" style="cursor:pointer;">
+              Загрузить пакет (JSON)
+              <input type="file" accept=".json" hidden onchange="mergeBooksBatch(event)" />
+            </label>
+            <button class="btn btn-sm" onclick="seedDemoBooks()">Тестовые книги</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <input type="search" id="search-input" placeholder="Поиск по названию, автору, аннотации..." oninput="renderCatalog()" />
+          <select id="filter-genre" onchange="renderCatalog()">
+            <option value="">Все жанры</option>
+          </select>
+        </div>
+        <div id="catalog-list"></div>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 4: РЕКОМЕНДАЦИИ -->
+    <section id="tab-recs" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Подборка для чтения: <span id="rec-member-name" style="color:var(--cognac);">Анастасия</span></div>
+            <div class="muted">Формируется на основе ваших оценок (1–10), любимых жанров и рекомендаций семьи</div>
+          </div>
+        </div>
+        <div id="recommendations-list"></div>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 5: НАСТРОЙКИ И СЕМЬЯ -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">1. Режим сканера и облачная синхронизация</div>
+        </div>
+
+        <div class="field" style="margin-bottom:10px;">
+          <label>Режим распознавания обложек</label>
+          <select id="set-ai-mode" onchange="saveSettingsFromUI()">
+            <option value="true">Подключённый Gemini AI (на этап наполнения библиотеки)</option>
+            <option value="false">Автономный режим (штрихкод ISBN, локальный OCR и Википедия)</option>
+          </select>
+        </div>
+
+        <div class="field" style="margin-bottom:10px;">
+          <label>Бесплатный Gemini API Key (Google AI Studio)</label>
+          <input type="password" id="set-gemini-key" placeholder="AIzaSy..." onchange="saveSettingsFromUI()" />
+          <span class="muted">Требуется только при включённом режиме ИИ. После наполнения полок ИИ можно полностью отключить.</span>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+
+        <div class="field" style="margin-bottom:10px;">
+          <label>Хранение базы данных</label>
+          <select id="set-storage-mode" onchange="saveSettingsFromUI()">
+            <option value="local">Локально на этом устройстве (полностью автономно)</option>
+            <option value="supabase">Общая облачная база семьи (Supabase)</option>
+          </select>
+        </div>
+
+        <div id="supabase-fields">
+          <div class="form-grid">
+            <div class="field">
+              <label>Supabase Project URL</label>
+              <input type="text" id="set-sb-url" placeholder="https://xxxx.supabase.co" onchange="saveSettingsFromUI()" />
+            </div>
+            <div class="field">
+              <label>Supabase Anon Public Key</label>
+              <input type="password" id="set-sb-key" placeholder="eyJhbGci..." onchange="saveSettingsFromUI()" />
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="syncWithSupabase()">Синхронизировать сейчас</button>
+            <button class="btn btn-sm" onclick="copyInviteLink()">Скопировать приглашение семье</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">2. Профили семьи и права доступа</div>
+          <button class="btn btn-sm btn-primary" onclick="openAddMemberModal()">+ Добавить участника</button>
+        </div>
+        <div id="family-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">3. Параметры полок П1–П11 и резервная копия</div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Глубокие полки (41 см)</label>
+            <select id="set-two-rows" onchange="saveSettingsFromUI()">
+              <option value="true">Заполнять в 2 ряда сразу (красота вперёд)</option>
+              <option value="false">В 2 ряда только при нехватке места</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Уровень глаз (полки с... по...)</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" id="set-eye-min" min="1" max="9" value="6" onchange="saveSettingsFromUI()" />
+              <input type="number" id="set-eye-max" min="1" max="9" value="8" onchange="saveSettingsFromUI()" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Запас свободного места на полке (%)</label>
+            <input type="number" id="set-reserve" min="0" max="30" value="5" onchange="saveSettingsFromUI()" />
+          </div>
+
+        </div>
+
+        <div style="margin-top:10px;">
+          <button class="btn btn-sm" onclick="openGenreOrderModal()">Настроить порядок жанров</button>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button class="btn btn-sage btn-sm" onclick="exportBackup()">Скачать резервную копию (JSON)</button>
+          <label class="btn btn-sm" style="cursor:pointer;">
+            Восстановить из файла
+            <input type="file" accept=".json" hidden onchange="importBackup(event)" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Нижняя навигация с минималистичными линейными SVG-иконками -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="scan" onclick="switchTab('scan')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      <span>Сканер</span>
+    </button>
+    <button class="nav-btn" data-tab="shelves" onclick="switchTab('shelves')">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+      <span>Шкафы</span>
+    </button>
+    <button class="nav-btn" data-tab="catalog" onclick="switchTab('catalog')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>Каталог</span>
+    </button>
+    <button class="nav-btn" data-tab="recs" onclick="switchTab('recs')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      <span>Подборка</span>
+    </button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Настройки</span>
+    </button>
+  </nav>
+
+  <!-- Модальное окно -->
+  <div id="modal-backdrop" class="modal-backdrop" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-sheet" id="modal-content"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
