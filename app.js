@@ -2958,22 +2958,38 @@ ${JSON.stringify(booksSummary)}
 
     for (const model of models) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.15 }
-        })
-      });
+      let resp = null;
+      let attemptOk = false;
 
-      if (resp.ok) {
-        data = await resp.json();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.15 }
+          })
+        });
+
+        if (resp.ok) {
+          data = await resp.json();
+          attemptOk = true;
+          break;
+        }
+
+        const errText = await resp.text();
+        lastErr = `${model} (попытка ${attempt + 1}/3) — HTTP ${resp.status}: ${errText.slice(0, 140)}`;
+
+        // При временной перегрузке сервера (503 / 429) ждём и повторяем попытку на той же модели
+        if ((resp.status === 503 || resp.status === 429) && attempt < 2) {
+          await new Promise(r => setTimeout(r, 1200 * (attempt + 1)));
+          continue;
+        }
         break;
       }
-      const errText = await resp.text();
-      lastErr = `HTTP ${resp.status}: ${errText.slice(0, 120)}`;
-      if (resp.status !== 404 && resp.status !== 429) {
+
+      if (attemptOk) break;
+      if (resp && resp.status !== 404 && resp.status !== 429 && resp.status !== 503) {
         throw new Error(lastErr);
       }
     }
@@ -3002,7 +3018,7 @@ ${JSON.stringify(booksSummary)}
         <button class="btn btn-sm" onclick="closeModal()">Закрыть</button>
       </div>
       <p style="font-size:13px; color:var(--terracotta); margin-bottom:10px;">${escapeHtml(err.message || 'Проверьте API-ключ или подключение к интернету.')}</p>
-      <p class="muted" style="margin-bottom:12px;">Базовая расстановка алгоритма сохранена локально и полностью готова к работе.</p>
+      <p class="muted" style="margin-bottom:12px;">Это временная перегрузка на стороне Google (503). Базовая расстановка алгоритма для всех ваших книг уже выполнена и сохранена в базе — можно нажать «Понятно» и работать с полками или повторить проверку через ИИ чуть позже.</p>
       <button class="btn btn-primary btn-block" onclick="closeModal()">Понятно</button>
     `);
   }
