@@ -3,7 +3,7 @@
 // ============================================================================
 
 const CABINET_TEMPLATES = [
-  { id: 'П1', name: 'Шкаф П1 (крайний левый)', shelvesCount: 6, depth: 13.2, length: 74.5, h1: 22.5, h2: 24.5, eyeMin: 4, eyeMax: 6, pipeShelf9: false, note: 'Узкий шкаф под покетбуки и мангу' },
+  { id: 'П1', name: 'Шкаф П1 (крайний левый)', shelvesCount: 6, depth: 13.2, length: 74.5, h1: 22.5, h2: 24.5, eyeMin: 4, eyeMax: 6, pipeShelf9: false, note: 'Узкий шкаф (13.2 см) под покетбуки и мангу; детские книги сюда не ставятся' },
   { id: 'П2', name: 'Шкаф П2 (левая стена)', shelvesCount: 9, depth: 27.0, length: 79.5, h1: 22.3, h2: 25.0, eyeMin: 6, eyeMax: 8, pipeShelf9: false, note: 'Стандартная глубина 27 см' },
   { id: 'П3', name: 'Шкаф П3 (левая стена)', shelvesCount: 9, depth: 41.5, length: 79.5, h1: 22.5, h2: 25.0, eyeMin: 6, eyeMax: 8, pipeShelf9: false, note: 'Глубокий 41.5 см (2 ряда)' },
   { id: 'П4', name: 'Шкаф П4 (левая стена)', shelvesCount: 9, depth: 41.5, length: 79.5, h1: 22.5, h2: 25.0, eyeMin: 6, eyeMax: 8, pipeShelf9: false, note: 'Глубокий 41.5 см (2 ряда)' },
@@ -662,7 +662,10 @@ function computePlacement(booksToPlace, applyToBooks = true) {
   }
 
   // Функция размещения группы книг на целевых полках с учётом всех физических правил и красоты переплётов
-  function placeClusterOnShelves(items, targetShelves, allFallbackShelves, keepStrictlyContiguous = false) {
+  function placeClusterOnShelves(items, rawTargetShelves, rawFallbackShelves, keepStrictlyContiguous = false) {
+    const hasChildBook = items.some(b => isChildGenre(b.genre));
+    const targetShelves = hasChildBook ? rawTargetShelves.filter(s => s.cabinetId !== 'П1') : rawTargetShelves;
+    const allFallbackShelves = hasChildBook ? rawFallbackShelves.filter(s => s.cabinetId !== 'П1') : rawFallbackShelves;
     const authorUnits = [];
     const unitMap = new Map();
     for (const book of items) {
@@ -867,85 +870,77 @@ function computePlacement(booksToPlace, applyToBooks = true) {
   const placements = [];
   const unplaced = [];
 
-  // Вспомогательная функция выбора шкафов с приоритетом по пожеланиям хозяйки
+  // Вспомогательная функция выбора шкафов:
+  // Правило: В ОДНОМ ШКАФУ — ОДИН ЖАНР (если не помещается в один шкаф, занимает соседние полки/шкафы того же раздела).
+  // Детские книги в шкаф П1 не ставятся.
   function allocateCabinetsForGroup(groupGenre, items, preferredCabIds, allowSingleCabSharing = false) {
+    const isChildGroup = isChildGenre(groupGenre);
     const totalThickness = items.reduce((sum, b) => sum + (Number(b.thickness) || 2.5), 0);
     const minBookWidth = Math.min(...items.map(b => Number(b.width) || 14.0));
     const maxBookWidth = Math.max(...items.map(b => Number(b.width) || 14.0));
 
+    const basePool = isChildGroup ? cabinetIds.filter(id => id !== 'П1') : cabinetIds;
+    const filteredPrefs = isChildGroup ? preferredCabIds.filter(id => id !== 'П1') : preferredCabIds;
     const orderedCabIds = [
-      ...preferredCabIds,
-      ...cabinetIds.filter(id => !preferredCabIds.includes(id))
+      ...filteredPrefs,
+      ...basePool.filter(id => !filteredPrefs.includes(id))
     ];
 
     const cabinetStats = orderedCabIds.map((cabId) => {
       const cabIdx = cabinetIds.indexOf(cabId);
-      const cabShelves = shelvesByCabinet[cabId].filter(s => s.depth >= minBookWidth && getRemainingShelfSpace(s) > 10);
-      const cleanShelves = cabShelves.filter(s => !s.assignedGenre);
+      const cabShelves = shelvesByCabinet[cabId].filter(s => s.depth >= minBookWidth && getRemainingShelfSpace(s) > 5);
+      const cleanShelves = cabShelves.filter(s => !s.assignedGenre || s.assignedGenre === groupGenre);
       const cleanCap = cleanShelves.reduce((sum, s) => sum + getRemainingShelfSpace(s), 0);
-      const isUsedByAnyGenre = shelvesByCabinet[cabId].some(s => s.assignedGenre !== null);
+      const usedByOtherGenre = shelvesByCabinet[cabId].some(s => s.assignedGenre !== null && s.assignedGenre !== groupGenre);
       const cabDepth = CABINET_TEMPLATES[cabIdx].depth;
       const isPreferred = preferredCabIds.includes(cabId);
-      return { cabId, cabIdx, cabDepth, cabShelves, cleanShelves, cleanCap, isUsedByAnyGenre, isPreferred };
-    }).filter(c => c.cleanCap > 10 && c.cabDepth >= minBookWidth);
+      return { cabId, cabIdx, cabDepth, cabShelves, cleanShelves, cleanCap, usedByOtherGenre, isPreferred };
+    }).filter(c => c.cleanCap > 5 && c.cabDepth >= minBookWidth);
 
-    const emptyPref = cabinetStats.filter(c => !c.isUsedByAnyGenre && c.isPreferred);
-    const emptyOther = cabinetStats.filter(c => !c.isUsedByAnyGenre && !c.isPreferred);
-    const emptyCabs = [...emptyPref, ...emptyOther];
-    const partiallyUsedCabs = cabinetStats.filter(c => c.isUsedByAnyGenre);
+    // Приоритет 1: шкафы, где ещё НЕТ других жанров (либо уже стоит этот же жанр/серия)
+    const purePref = cabinetStats.filter(c => !c.usedByOtherGenre && c.isPreferred);
+    const pureOther = cabinetStats.filter(c => !c.usedByOtherGenre && !c.isPreferred);
+    const pureCabs = [...purePref, ...pureOther];
+
+    // Приоритет 2 (только если во всех шкафах уже есть другие жанры): полки без назначенного жанра
+    const fallbackCabs = cabinetStats.filter(c => c.usedByOtherGenre);
 
     let chosenShelves = [];
 
-    if (emptyCabs.length > 0 && !allowSingleCabSharing) {
-      const singleFitCab = emptyCabs.find(c =>
-        c.cleanCap >= totalThickness * 1.03 &&
-        (c.cabDepth >= maxBookWidth || minBookWidth <= 13.2)
-      ) || emptyCabs.find(c => c.cleanCap >= totalThickness * 1.03);
+    if (pureCabs.length > 0) {
+      const singleFitCab = !allowSingleCabSharing
+        ? (pureCabs.find(c => c.cleanCap >= totalThickness * 1.03 && c.cabDepth >= maxBookWidth) ||
+           pureCabs.find(c => c.cleanCap >= totalThickness * 1.03))
+        : null;
 
       if (singleFitCab) {
         chosenShelves = [...singleFitCab.cleanShelves];
       } else {
-        // Собираем цепочку шкафов (начиная с предпочтительных для этой зоны комнаты)
         let cap = 0;
-        for (const c of emptyCabs) {
+        for (const c of pureCabs) {
           chosenShelves.push(...c.cleanShelves);
           cap += c.cleanCap;
-          if (cap >= totalThickness * 1.03) break;
-        }
-        if (cap < totalThickness * 1.03) {
-          for (const c of partiallyUsedCabs) {
-            chosenShelves.push(...c.cleanShelves);
-          }
+          if (!allowSingleCabSharing && cap >= totalThickness * 1.03) break;
         }
       }
-    } else {
-      // Одиночные/редкие книги или ситуация, когда целых пустых шкафов уже не осталось:
-      // ставим на свободные крайние полки в предпочтительной зоне (не смешивая русскую и зарубежную классику!)
-      const compatiblePartials = partiallyUsedCabs.filter(c => {
-        const existingGenres = new Set(shelvesByCabinet[c.cabId].map(s => s.assignedGenre).filter(Boolean));
-        if (groupGenre === 'Классика русская' && existingGenres.has('Классика зарубежная')) return false;
-        if (groupGenre === 'Классика зарубежная' && existingGenres.has('Классика русская')) return false;
-        return true;
-      });
-      const pool = compatiblePartials.length > 0 ? compatiblePartials : partiallyUsedCabs;
-      for (const c of [...emptyCabs, ...pool]) {
-        // Для одиночных редких книг отдаём приоритет крайним полкам (1-я верхняя или 9-я нижняя)
-        const edgeFirst = [...c.cleanShelves].sort((a, b) => {
-          const edgeA = (a.shelfNumber === 1 || a.shelfNumber >= 8) ? 0 : 1;
-          const edgeB = (b.shelfNumber === 1 || b.shelfNumber >= 8) ? 0 : 1;
-          return edgeA - edgeB;
-        });
-        chosenShelves.push(...edgeFirst);
-      }
+    }
+
+    // Если чистых шкафов/полок не хватило — добавляем оставшиеся пустые полки (без смешивания разных жанров на одной полке)
+    for (const c of fallbackCabs) {
+      chosenShelves.push(...c.cleanShelves);
     }
 
     return chosenShelves;
   }
 
-  // ШАГ A: П1 (над столом, 13.2 см, 1 ряд) — компактный жанр с узкими красивыми корешками (Манга / покетбуки / мини-издания)
+  // ШАГ A: П1 (над столом, 13.2 см, 1 ряд) — компактный жанр с узкими красивыми корешками (Манга / покетбуки / мини-издания).
+  // Детские книги (часто крупного удлинённого формата, как на сравнении с томом «Всемирки») в П1 НЕ ставятся.
+  const isChildGenre = (gName) => String(gName || '').toLowerCase().includes('детск');
   const p1CandidateIdx = booksByGenre.findIndex(g => {
+    if (isChildGenre(g.genre)) return false;
     const narrowCount = g.items.filter(b => (Number(b.width) || 14.0) <= 13.2).length;
-    return narrowCount >= 3 && narrowCount >= g.items.length * 0.6;
+    const tallCount = g.items.filter(b => (Number(b.height) || 21.0) >= 25.0).length;
+    return narrowCount >= 3 && narrowCount >= g.items.length * 0.6 && tallCount === 0;
   });
   if (p1CandidateIdx !== -1) {
     const p1Group = booksByGenre.splice(p1CandidateIdx, 1)[0];
@@ -1009,17 +1004,21 @@ function computePlacement(booksToPlace, applyToBooks = true) {
     }
   }
 
-  // ШАГ E: Современная литература, фэнтези, фантастика, детская и остальные жанры — правая часть комнаты (П6, П8, П10, П11, П9, П7)
-  // Сначала размещаем крупные жанры (от 4 книг), чтобы каждый получил свой целый шкаф;
-  // затем одиночные/редкие жанры (1–3 книги) ставим на крайние полки без смешивания на одной полке.
-  const majorRight = rightModernGroups.filter(g => g.items.length > 3);
-  const minorRight = rightModernGroups.filter(g => g.items.length <= 3);
+  // ШАГ E: Детские книги — единым блоком подряд (чтобы всё детское было в одном месте, не в П1);
+  // затем остальные жанры (современная проза, фэнтези, фантастика и др.) — каждый жанр в свой шкаф без смешивания.
+  const childGroups = rightModernGroups.filter(g => isChildGenre(g.genre));
+  const nonChildRight = rightModernGroups.filter(g => !isChildGenre(g.genre));
+  const majorRight = nonChildRight.filter(g => g.items.length > 3);
+  const minorRight = nonChildRight.filter(g => g.items.length <= 3);
 
-  for (const group of [...majorRight, ...minorRight]) {
+  for (const group of [...childGroups, ...majorRight, ...minorRight]) {
     const isTinyRare = group.items.length <= 3;
-    const rightPrefs = (group.genre === 'Энциклопедии и справочники' || group.genre === 'Альбомы фотографий и искусство')
-      ? ['П7', 'П10', 'П11', 'П8', 'П6', 'П9']
-      : ['П6', 'П8', 'П10', 'П11', 'П9', 'П7'];
+    const isChild = isChildGenre(group.genre);
+    const rightPrefs = isChild
+      ? ['П2', 'П3', 'П4', 'П6', 'П8', 'П10', 'П11', 'П9', 'П7']
+      : ((group.genre === 'Энциклопедии и справочники' || group.genre === 'Альбомы фотографий и искусство')
+          ? ['П7', 'П10', 'П11', 'П8', 'П6', 'П9']
+          : ['П6', 'П8', 'П10', 'П11', 'П9', 'П7']);
     const targetShelves = allocateCabinetsForGroup(group.genre, group.items, rightPrefs, isTinyRare);
     const fallbackShelves = shelves.filter(s => getRemainingShelfSpace(s) > 10);
     const { localPlacements, localUnplaced } = placeClusterOnShelves(group.items, targetShelves, fallbackShelves, false);
@@ -1669,14 +1668,17 @@ function renderActiveCabinet() {
       if (list.length === 0) return `<span class="muted" style="font-size:11px; padding:4px;">Свободно (${sh.usableLength} см)</span>`;
       return `<div class="block-marker" title="${leftTitle}"></div>` +
         list.map(b => {
-          const color = getGenreColor(b.genre);
-          const pinClass = b.isPinned ? 'pinned' : '';
           const colMeta = b.collectionId ? state.collections.find(c => c.id === b.collectionId) : null;
-          const seriesClass = colMeta ? (colMeta.seriesType === 'publisher' ? 'publisher-spine' : 'series-spine') : '';
+          const isCollectedOrSeries = Boolean(colMeta) || isBvlBook(b, Object.fromEntries(state.collections.map(c => [c.id, c]))) || /собрание сочинений|собр\.? соч\.?|избранные сочинения|том \d+|т\.\s*\d+/i.test(String(b.title || ''));
+          // Единый цвет для всех собраний сочинений и серийных изданий типа «Всемирки»
+          const color = isCollectedOrSeries ? '#364A5E' : getGenreColor(b.genre);
+          const pinClass = b.isPinned ? 'pinned' : '';
+          const seriesClass = isCollectedOrSeries ? 'series-spine' : '';
           const volNum = extractVolumeOrder(b);
           const volTag = volNum ? ` Т.${volNum}` : '';
-          return `<div class="book-spine ${pinClass} ${seriesClass}" data-book-id="${b.id}" style="background:${color};" onclick="openBookDetailModal('${b.id}')" title="${escapeHtml(b.author)} — ${escapeHtml(b.title)}">
-            ${b.isPinned ? '[Закр.] ' : ''}${escapeHtml(b.author.split(' ')[0])}: ${escapeHtml(b.title)}${volTag}
+          const serMark = isCollectedOrSeries ? '[Серия/Собр.] ' : '';
+          return `<div class="book-spine ${pinClass} ${seriesClass}" data-book-id="${b.id}" style="background:${color};" onclick="openBookDetailModal('${b.id}')" title="${escapeHtml(b.author)} — ${escapeHtml(b.title)}${isCollectedOrSeries ? ' (собрание / серия)' : ''}">
+            ${b.isPinned ? '[Закр.] ' : ''}${serMark}${escapeHtml(b.author.split(' ')[0])}: ${escapeHtml(b.title)}${volTag}
           </div>`;
         }).join('') +
         `<div class="block-marker" title="${rightTitle}"></div>`;
@@ -2822,7 +2824,7 @@ window.addEventListener('DOMContentLoaded', initApp);
 // ШАГ 2 И ШАГ 3: ИИ-РЕДАКТОР РАССТАНОВКИ (aiVerifyAndRefinePlacement),
 // ЖЁСТКАЯ ФИЗИЧЕСКАЯ ВАЛИДАЦИЯ ПО САНТИМЕТРАМ И ЧИСТЫЙ ОФЛАЙН-РЕЖИМ
 // ============================================================================
-const DEFAULT_PLACEMENT_PREFS_TEXT = 'Русская классика — в самые большие шкафы П3 или П4. Левая часть комнаты (П1–П5) — старая и классическая литература (русская и зарубежная классика), правая часть (П6–П11) — современная литература и остальные жанры. Один шкаф — один жанр (не смешивать русскую и зарубежную классику в одном шкафу; одиночные редкие книги можно на оставшуюся крайнюю полку). Библиотека всемирной литературы (БВЛ / всемирка) — вся в одном месте подряд, внутри неё распределение по жанрам. Красивые переплёты — строго на передний план, потрёпанные — назад. Высокие детские книги — на 1-е (верхние) полки. П1 (над столом, узкий, 1 ряд) — маленький компактный жанр с самыми красивыми корешками. П2 (над столом), П6, П7, П8 (глубина 27 см) — до 2 рядов; глубокие шкафы П3, П4, П5, П9, П10, П11 (41–41.5 см) — до 3 рядов.';
+const DEFAULT_PLACEMENT_PREFS_TEXT = 'Строго один шкаф — один жанр (не смешивать разные жанры в одном шкафу). Все собрания сочинений и серийные издания типа «Всемирки» (БВЛ) помечаются единым цветом и ставятся подряд в одном месте. Русская классика — в самые большие шкафы П3 или П4. Левая часть комнаты (П1–П5) — старая и классическая литература (русская и зарубежная классика), правая часть (П6–П11) — современная литература и остальные жанры. Красивые переплёты — строго на передний план, потрёпанные — назад. Детские книги (в т.ч. детские сказки) — крупного удлинённого формата: в узкий шкаф П1 ставить нельзя, всё детское — рядом в одном месте (П2–П4 / соседние шкафы), высокие детские книги — на 1-е (верхние) полки. П1 (над столом, узкий, 1 ряд) — маленький компактный жанр с самыми красивыми корешками. П2 (над столом), П6, П7, П8 (глубина 27 см) — до 2 рядов; глубокие шкафы П3, П4, П5, П9, П10, П11 (41–41.5 см) — до 3 рядов.';
 
 function resetDefaultPlacementPrefs() {
   state.settings.placementPreferences = DEFAULT_PLACEMENT_PREFS_TEXT;
@@ -2914,6 +2916,10 @@ function validateAndSimulateAiEdits(proposedEdits) {
     const w = Number(book.width) || 14.0;
     const t = Number(book.thickness) || 2.5;
 
+    if (targetCab === 'П1' && String(book.genre || '').toLowerCase().includes('детск')) {
+      rejected.push({ edit, book, reason: `Детские книги запрещено ставить в узкий шкаф П1 (13.2 см, над столом)` });
+      continue;
+    }
     if (targetRow === 'back' && !sh.isDeep) {
       rejected.push({ edit, book, reason: `Полка ${targetCab}-${targetShelfNum} узкая (${sh.depth} см) — заднего ряда нет` });
       continue;
@@ -3087,7 +3093,7 @@ ${JSON.stringify(booksSummary)}
 
       for (let attempt = 0; attempt < 3; attempt++) {
         const controller = new AbortController();
-        const timerId = setTimeout(() => controller.abort(), 25000);
+        const timerId = setTimeout(() => controller.abort(), 45000);
         try {
           resp = await fetch(url, {
             method: 'POST',

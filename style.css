@@ -477,9 +477,7 @@ video#barcode-video {
   color: var(--sage);
 }
 
-.book-spine.publisher-spine {
-  border-bottom: 2px dashed rgba(252, 249, 244, 0.75);
-}
+.book-spine.publisher-spine { box-shadow: inset 0 0 0 2px #E6C78B; border-left: 3px solid #E6C78B; }
 
 .quick-pills {
   display: flex;
@@ -684,9 +682,7 @@ video#barcode-video {
   outline-offset: 1px;
 }
 
-.book-spine.series-spine {
-  border-bottom: 2px solid rgba(252, 249, 244, 0.65);
-}
+.book-spine.series-spine { box-shadow: inset 0 0 0 2px #E6C78B; border-left: 3px solid #E6C78B; }
 
 /* Book List Items */
 .book-item {
