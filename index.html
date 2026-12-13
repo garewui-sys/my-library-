@@ -256,7 +256,10 @@
             <div class="card-title" id="cab-detail-title">Шкаф П1</div>
             <div class="muted" id="cab-detail-specs">6 полок • Глубина 13.2 см • Длина 74.5 см</div>
           </div>
-          <button class="btn btn-sm btn-primary" onclick="runFullReflow(true)">Пересчитать расстановку</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-sm" onclick="runFullReflow(true)">Пересчитать</button>
+            <button class="btn btn-sm btn-primary" id="btn-ai-verify-placement" onclick="aiVerifyAndRefinePlacement()">Проверить через ИИ</button>
+          </div>
         </div>
         <div class="muted" style="margin-bottom:12px;">
           Нумерация: <b>1 — самая верхняя полка (без ограничений по высоте, ширина по размерам шкафа)</b>, <b>9 — нижняя</b>. Акцентная рамка слева обозначает <b>уровень глаз (полки 6–8)</b>. Нажмите на корешок, чтобы переставить или закрепить книгу.
@@ -329,8 +332,20 @@
 
         <div class="field" style="margin-bottom:10px;">
           <label>Бесплатный Gemini API Key (Google AI Studio)</label>
-          <input type="password" id="set-gemini-key" placeholder="AIzaSy..." onchange="saveSettingsFromUI()" />
-          <span class="muted">Требуется только при включённом режиме ИИ. После наполнения полок ИИ можно полностью отключить.</span>
+          <div style="display:flex; gap:6px;">
+            <input type="password" id="set-gemini-key" placeholder="AIzaSy..." onchange="saveSettingsFromUI()" style="flex:1;" />
+            <button type="button" class="btn btn-sm" onclick="disableAiAndSwitchOffline()" title="Очистить API-ключ и отключить все сетевые запросы к ИИ">Очистить и в офлайн</button>
+          </div>
+          <span class="muted">Требуется только на этапе сканирования и ИИ-проверки расстановки. После наполнения полок очистите ключ — приложение перейдёт в полностью автономный режим без сетевых запросов.</span>
+        </div>
+
+        <div class="field" style="margin-bottom:10px;">
+          <label>Чек-лист пожеланий по расстановке (учитывается алгоритмом и ИИ-редактором)</label>
+          <textarea id="set-placement-prefs" rows="4" placeholder="Опишите ваши пожелания по зонам шкафов, сериям и переплётам..." onchange="saveSettingsFromUI()"></textarea>
+          <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="aiVerifyAndRefinePlacement()">Проверить и улучшить расстановку через ИИ</button>
+            <button type="button" class="btn btn-sm" onclick="resetDefaultPlacementPrefs()">Сбросить к стандартному чек-листу</button>
+          </div>
         </div>
 
         <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />

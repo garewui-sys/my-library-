@@ -131,7 +131,6 @@ function loadState() {
         ...parsed,
         settings: { ...state.settings, ...(parsed.settings || {}) }
       };
-      normalizeAllBookGenres();
       if (!state.settings.genreOrder || !state.settings.genreOrder.length) {
         state.settings.genreOrder = [...DEFAULT_GENRES];
       }
@@ -385,13 +384,18 @@ function renderTopBar() {
 }
 
 document.getElementById('toggle-ai-btn').addEventListener('click', () => {
+  if (!state.settings.aiMode && !state.settings.geminiApiKey) {
+    switchTab('settings');
+    showToast('Чтобы включить Gemini AI, вставьте API-ключ в настройках. Сейчас активен автономный режим.');
+    return;
+  }
   state.settings.aiMode = !state.settings.aiMode;
   saveState();
   renderTopBar();
   renderSettingsUI();
   showToast(state.settings.aiMode
-    ? 'Включён режим Gemini AI для распознавания'
-    : 'Включён автономный режим без ИИ');
+    ? 'Включён гибридный режим с Gemini AI'
+    : 'Включён автономный офлайн-режим (сетевые запросы к ИИ отключены)');
 });
 
 function getActiveMember() {
@@ -549,103 +553,11 @@ function extractVolumeOrder(book) {
   return 0;
 }
 
-function canonicalGenreName(rawGenre) {
-  const g = String(rawGenre || '').trim();
-  const norm = normalizeSearchStr(g);
-  if (!norm) return 'Современная проза';
-
-  const aliases = {
-    'русская классика': 'Классика русская',
-    'классика русская': 'Классика русская',
-    'зарубежная классика': 'Классика зарубежная',
-    'классика зарубежная': 'Классика зарубежная',
-    'поэзия и драматургия': 'Поэзия и драматургия',
-    'поэзия': 'Поэзия и драматургия',
-    'драматургия': 'Поэзия и драматургия',
-    'романы': 'Романы',
-    'роман': 'Романы',
-    'мелодрамы': 'Мелодрамы',
-    'мелодрама': 'Мелодрамы',
-    'современная проза': 'Современная проза',
-    'проза': 'Современная проза',
-    'фэнтези': 'Фэнтези',
-    'фантастика': 'Фантастика',
-    'детективы и триллеры': 'Детективы и триллеры',
-    'детективы': 'Детективы и триллеры',
-    'триллеры': 'Детективы и триллеры',
-    'приключения': 'Приключения',
-    'манга и комиксы': 'Манга и комиксы',
-    'манга': 'Манга и комиксы',
-    'комиксы': 'Манга и комиксы',
-    'исторические': 'Исторические',
-    'история': 'Исторические',
-    'биографии и мемуары': 'Биографии и мемуары',
-    'биографии': 'Биографии и мемуары',
-    'мемуары': 'Биографии и мемуары',
-    'юридические': 'Юридические',
-    'право': 'Юридические',
-    'экономика и бизнес': 'Экономика и бизнес',
-    'экономика': 'Экономика и бизнес',
-    'бизнес': 'Экономика и бизнес',
-    'психология и саморазвитие': 'Психология и саморазвитие',
-    'психология': 'Психология и саморазвитие',
-    'религия и эзотерика': 'Религия и эзотерика',
-    'религия': 'Религия и эзотерика',
-    'эзотерика': 'Религия и эзотерика',
-    'философия': 'Философия',
-    'медицина и здоровье': 'Медицина и здоровье',
-    'медицина': 'Медицина и здоровье',
-    'учебники и наука': 'Учебники и наука',
-    'наука': 'Учебники и наука',
-    'учебники': 'Учебники и наука',
-    'иностранные языки и словари': 'Иностранные языки и словари',
-    'словари': 'Иностранные языки и словари',
-    'энциклопедии и справочники': 'Энциклопедии и справочники',
-    'энциклопедии': 'Энциклопедии и справочники',
-    'справочники': 'Энциклопедии и справочники',
-    'альбомы фотографий и искусство': 'Альбомы фотографий и искусство',
-    'искусство': 'Альбомы фотографий и искусство',
-    'путеводители и путешествия': 'Путеводители и путешествия',
-    'путешествия': 'Путеводители и путешествия',
-    'кулинария': 'Кулинария',
-    'хобби (вязание, макраме, бисероплетение)': 'Хобби (вязание, макраме, бисероплетение)',
-    'хобби': 'Хобби (вязание, макраме, бисероплетение)',
-    'автомобили и техника': 'Автомобили и техника',
-    'техника': 'Автомобили и техника'
-  };
-
-  if (aliases[norm]) return aliases[norm];
-
-  const order = (state.settings && state.settings.genreOrder) || DEFAULT_GENRES;
-  const exactInOrder = order.find(item => normalizeSearchStr(item) === norm);
-  if (exactInOrder) return exactInOrder;
-
-  // Приводим к аккуратному виду с заглавной буквы, если жанр нестандартный
-  return g.charAt(0).toUpperCase() + g.slice(1);
-}
-
-function normalizeAllBookGenres() {
-  if (!Array.isArray(state.books)) return;
-  for (const b of state.books) {
-    if (b && b.genre) {
-      b.genre = canonicalGenreName(b.genre);
-    }
-  }
-}
-
 function computePlacement(booksToPlace, applyToBooks = true) {
   const shelves = buildAllShelves();
   const shelfMap = Object.fromEntries(shelves.map(s => [s.key, s]));
   const genreOrder = state.settings.genreOrder || DEFAULT_GENRES;
   const colMap = Object.fromEntries(state.collections.map(c => [c.id, c]));
-
-  // Нормализуем названия жанров в рабочем списке, чтобы «Русская классика» и «Классика русская» объединялись в один жанр
-  for (const b of booksToPlace) {
-    b._normGenre = canonicalGenreName(b.genre);
-    if (applyToBooks) {
-      b.genre = b._normGenre;
-    }
-  }
 
   // 1. Вручную закреплённые книги (isPinned === true) остаются на своих местах
   const pinnedBooks = booksToPlace.filter(b => b.isPinned && b.cabinetId && b.shelfNumber);
@@ -664,8 +576,8 @@ function computePlacement(booksToPlace, applyToBooks = true) {
   //    Уровень 2 (внутри жанра): АВТОР (все книги и собрания одного автора стоят рядом).
   //    Уровень 3 (внутри автора): СОБРАНИЕ СОЧИНЕНИЙ / СЕРИЯ (строго подряд по томам 1, 2, 3...), затем одиночные книги.
   autoBooks.sort((a, b) => {
-    const gA = genreOrder.indexOf(a._normGenre);
-    const gB = genreOrder.indexOf(b._normGenre);
+    const gA = genreOrder.indexOf(a.genre);
+    const gB = genreOrder.indexOf(b.genre);
     const idxA = gA === -1 ? 999 : gA;
     const idxB = gB === -1 ? 999 : gB;
     if (idxA !== idxB) return idxA - idxB;
@@ -704,11 +616,11 @@ function computePlacement(booksToPlace, applyToBooks = true) {
     return (a.title || '').localeCompare(b.title || '', 'ru');
   });
 
-  // Группируем по нормализованному жанру
+  // Группируем по жанрам
   const booksByGenre = [];
   const genreMap = new Map();
   for (const b of autoBooks) {
-    const g = b._normGenre || 'Современная проза';
+    const g = b.genre || 'Современная проза';
     if (!genreMap.has(g)) {
       genreMap.set(g, []);
       booksByGenre.push({ genre: g, items: genreMap.get(g) });
@@ -736,6 +648,9 @@ function computePlacement(booksToPlace, applyToBooks = true) {
       unitMap.get(unitKey).push(book);
     }
 
+    // Сортируем неделимые кластеры (собрания сочинений / серии / книги):
+    // 1) Высокие книги (> 24 см) идут первыми на полку №1 без ограничений высоты
+    // 2) Многотомные собрания сочинений идут первыми среди обычных, чтобы встать единым блоком
     const sortedUnits = [...authorUnits].sort((uA, uB) => {
       const tallA = uA.some(b => (Number(b.height) || 21.0) > 24.0) ? 0 : 1;
       const tallB = uB.some(b => (Number(b.height) || 21.0) > 24.0) ? 0 : 1;
@@ -752,6 +667,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
     const localUnplaced = [];
 
     for (const unitBooks of sortedUnits) {
+      // Внутри собрания сочинений тома строго по возрастанию номера тома
       unitBooks.sort((a, b) => extractVolumeOrder(a) - extractVolumeOrder(b));
 
       let unitTier = 'high';
@@ -777,6 +693,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
         let score = 0;
         const rem = getRemainingShelfSpace(sh);
 
+        // Огромный приоритет полке, куда ВСЁ собрание сочинений помещается целиком без разрыва
         if (unitBooks.length > 1 && rem >= unitTotalThickness && sh.depth >= unitMaxWidth && sh.h2 >= unitMaxHeight) {
           score += 500;
         }
@@ -800,6 +717,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
         .filter(s => !targetShelves.includes(s))
         .sort((a, b) => rankShelf(b) - rankShelf(a));
 
+      // Ищем одну полку (и желательно один ряд — передний или задний), куда всё собрание войдёт целиком!
       let dedicatedShelfForSeries = null;
       let dedicatedRowForSeries = null;
 
@@ -826,6 +744,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
         }
       }
 
+      // Если серия больше длины одной полки — выстраиваем цепочку соседних полок одного шкафа подряд
       let orderedSeriesChain = null;
       if (unitBooks.length > 1 && !dedicatedShelfForSeries && orderedTargets.length > 0) {
         const primaryCab = orderedTargets[0].cabinetId;
@@ -855,6 +774,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
           if (dedicatedShelfForSeries && sh === dedicatedShelfForSeries && dedicatedRowForSeries) {
             rowsToTry = dedicatedRowForSeries === 'front' ? ['front', 'back'] : ['back', 'front'];
           } else if (unitBooks.length > 1) {
+            // Многотомные собрания сочинений стараемся ставить в передний ряд, чтобы все тома были на виду
             rowsToTry = sh.isDeep ? ['front', 'back'] : ['front'];
           } else {
             const preferBack = sh.isDeep && state.settings.twoRowsAlways && meta.frontScore < 45;
@@ -897,9 +817,10 @@ function computePlacement(booksToPlace, applyToBooks = true) {
   }
 
   // 3. СТРОГИЙ ШКАФНОЙ ПРИНЦИП:
-  //    В одном шкафу — один жанр. Если книг больше, чем вмещает один шкаф,
-  //    жанр занимает следующий (или цепочку соседних) шкафов, НЕ смешиваясь с другими жанрами,
-  //    пока есть свободные шкафы.
+  //    - Каждый жанр получает СВОЙ ЦЕЛЫЙ ПУСТОЙ ШКАФ (или цепочку соседних шкафов, если жанр большой).
+  //    - Новый жанр НЕ подселяется в уже начатый шкаф, пока есть свободные пустые шкафы!
+  //    - Только когда все подходящие пустые шкафы заняты своими жанрами, оставшиеся мелкие жанры
+  //      аккуратно занимают свободные целые полки в оставшихся шкафах (без смешивания двух жанров на одной полке).
   const placements = [];
   const unplaced = [];
 
@@ -920,6 +841,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
       return { cabId, cabIdx, cabDepth, cabShelves, cleanShelves, cleanCap, isUsedByAnyGenre };
     }).filter(c => c.cleanCap > 10);
 
+    // Фильтруем шкафы: узкий шкаф П1 (13.2 см) используем только если в жанре есть узкие книги (покетбуки/манга)
     const suitableCabinets = cabinetStats.filter(c => c.cabDepth >= minBookWidth);
     const emptyCabs = suitableCabinets.filter(c => !c.isUsedByAnyGenre);
     const partiallyUsedCabs = suitableCabinets.filter(c => c.isUsedByAnyGenre);
@@ -927,6 +849,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
     let chosenShelves = [];
 
     if (emptyCabs.length > 0) {
+      // Ищем один целый пустой шкаф, в который помещается весь этот жанр
       const singleFitCab = emptyCabs.find(c =>
         c.cleanCap >= totalThickness * 1.05 &&
         (c.cabDepth >= maxBookWidth || minBookWidth <= 13.2)
@@ -935,6 +858,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
       if (singleFitCab) {
         chosenShelves = [...singleFitCab.cleanShelves];
       } else {
+        // Если жанр большой и не влезает в один шкаф — берём цепочку соседних пустых шкафов подряд!
         let bestChain = [];
         let bestChainCap = 0;
 
@@ -961,6 +885,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
           chosenShelves.push(...c.cleanShelves);
         }
 
+        // Если даже всех оставшихся пустых шкафов не хватило, добираем свободные полки из начатых шкафов
         if (bestChainCap < totalThickness * 1.05) {
           for (const c of partiallyUsedCabs) {
             chosenShelves.push(...c.cleanShelves);
@@ -968,6 +893,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
         }
       }
     } else {
+      // Пустые шкафы закончились (жанров больше, чем шкафов) -> занимаем свободные целые полки в начатых шкафах
       const partialSingleFit = partiallyUsedCabs.find(c => c.cleanCap >= totalThickness * 1.05);
       if (partialSingleFit) {
         chosenShelves = [...partialSingleFit.cleanShelves];
@@ -984,6 +910,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
     placements.push(...localPlacements);
     unplaced.push(...localUnplaced);
 
+    // Помечаем занятые полки этим жанром, чтобы следующий жанр не смешивался на одной полке
     for (const p of localPlacements) {
       const sh = shelfMap[`${p.cabinetId}-${p.shelfNumber}`];
       if (sh && !sh.assignedGenre) {
@@ -2123,6 +2050,8 @@ function toggleMemberPerm(memberId, field) {
 function renderSettingsUI() {
   document.getElementById('set-ai-mode').value = String(state.settings.aiMode);
   document.getElementById('set-gemini-key').value = state.settings.geminiApiKey || '';
+  const prefArea = document.getElementById('set-placement-prefs');
+  if (prefArea) prefArea.value = state.settings.placementPreferences || '';
   document.getElementById('set-storage-mode').value = state.settings.storageMode || 'local';
   document.getElementById('set-sb-url').value = state.settings.supabaseUrl || '';
   document.getElementById('set-sb-key').value = state.settings.supabaseKey || '';
@@ -2164,6 +2093,12 @@ function renderSettingsUI() {
 function saveSettingsFromUI() {
   state.settings.aiMode = document.getElementById('set-ai-mode').value === 'true';
   state.settings.geminiApiKey = document.getElementById('set-gemini-key').value.trim();
+  const prefAreaSave = document.getElementById('set-placement-prefs');
+  if (prefAreaSave) state.settings.placementPreferences = prefAreaSave.value.trim();
+  if (!state.settings.geminiApiKey && state.settings.aiMode) {
+    state.settings.aiMode = false;
+    document.getElementById('set-ai-mode').value = 'false';
+  }
   state.settings.storageMode = document.getElementById('set-storage-mode').value;
   state.settings.supabaseUrl = document.getElementById('set-sb-url').value.trim();
   state.settings.supabaseKey = document.getElementById('set-sb-key').value.trim();
@@ -2757,3 +2692,430 @@ function seedDemoBooks() {
 }
 
 window.addEventListener('DOMContentLoaded', initApp);
+
+
+// ============================================================================
+// ШАГ 2 И ШАГ 3: ИИ-РЕДАКТОР РАССТАНОВКИ (aiVerifyAndRefinePlacement),
+// ЖЁСТКАЯ ФИЗИЧЕСКАЯ ВАЛИДАЦИЯ ПО САНТИМЕТРАМ И ЧИСТЫЙ ОФЛАЙН-РЕЖИМ
+// ============================================================================
+const DEFAULT_PLACEMENT_PREFS_TEXT = 'Русская классика — в самые большие шкафы П3 или П4. Левая часть комнаты (П1–П5) — старая и классическая литература (русская и зарубежная классика), правая часть (П6–П11) — современная литература и остальные жанры. Один шкаф — один жанр (не смешивать русскую и зарубежную классику в одном шкафу; одиночные редкие книги можно на оставшуюся крайнюю полку). Библиотека всемирной литературы (БВЛ / всемирка) — вся в одном месте подряд, внутри неё распределение по жанрам. Красивые переплёты — строго на передний план, потрёпанные — назад. Высокие детские книги — на 1-е (верхние) полки. П1 (над столом, узкий, 1 ряд) — маленький компактный жанр с самыми красивыми корешками. П2 (над столом), П6, П7, П8 (глубина 27 см) — до 2 рядов; глубокие шкафы П3, П4, П5, П9, П10, П11 (41–41.5 см) — до 3 рядов.';
+
+function resetDefaultPlacementPrefs() {
+  state.settings.placementPreferences = DEFAULT_PLACEMENT_PREFS_TEXT;
+  saveState();
+  renderSettingsUI();
+  showToast('Чек-лист пожеланий восстановлен.');
+}
+
+function disableAiAndSwitchOffline() {
+  state.settings.geminiApiKey = '';
+  state.settings.aiMode = false;
+  saveState();
+  renderTopBar();
+  renderSettingsUI();
+  showToast('API-ключ очищен. Приложение переведено в полностью автономный офлайн-режим без сетевых запросов.');
+}
+
+function isAiNetworkAllowed() {
+  return Boolean(state.settings.aiMode && state.settings.geminiApiKey && state.settings.geminiApiKey.trim().length > 5);
+}
+
+// Снимок текущего заполнения всех 90 полок (с точностью до 0.1 см по рядам и зонам высоты)
+function computeShelfOccupancySnapshot(booksList) {
+  const shelves = buildAllShelves();
+  const shelfMap = Object.fromEntries(shelves.map(s => [s.key, s]));
+  for (const sh of shelves) {
+    sh.booksByRow = { front: [], middle: [], back: [] };
+  }
+
+  for (const b of booksList) {
+    if (!b.cabinetId || !b.shelfNumber) continue;
+    const sh = shelfMap[`${b.cabinetId}-${b.shelfNumber}`];
+    if (!sh) continue;
+    const row = (b.rowPosition === 'back' || b.rowPosition === 'middle') ? b.rowPosition : 'front';
+    occupyShelfSpace(sh, b, row);
+    sh.booksByRow[row].push(b);
+  }
+  return { shelves, shelfMap };
+}
+
+// Физическая валидация одной или пачки перестановок ИИ на виртуальной копии библиотеки
+function validateAndSimulateAiEdits(proposedEdits) {
+  const virtualBooks = state.books.map(b => ({ ...b }));
+  const vBookMap = Object.fromEntries(virtualBooks.map(b => [b.id, b]));
+  const validRows = new Set(['front', 'middle', 'back']);
+
+  const accepted = [];
+  const rejected = [];
+
+  for (const edit of proposedEdits) {
+    if (!edit || !edit.bookId || !vBookMap[edit.bookId]) {
+      rejected.push({ edit, reason: 'Книга с таким ID не найдена в базе' });
+      continue;
+    }
+    const book = vBookMap[edit.bookId];
+    const targetCab = String(edit.toCabinetId || '').trim().toUpperCase();
+    const targetShelfNum = Number(edit.toShelfNumber);
+    const targetRow = validRows.has(edit.toRowPosition) ? edit.toRowPosition : 'front';
+
+    const cabTpl = CABINET_TEMPLATES.find(c => c.id === targetCab);
+    if (!cabTpl) {
+      rejected.push({ edit, book, reason: `Несуществующий шкаф «${targetCab}»` });
+      continue;
+    }
+    if (!Number.isInteger(targetShelfNum) || targetShelfNum < 1 || targetShelfNum > cabTpl.shelvesCount) {
+      rejected.push({ edit, book, reason: `В шкафу ${targetCab} нет полки №${targetShelfNum} (всего ${cabTpl.shelvesCount})` });
+      continue;
+    }
+    if (book.isPinned && !edit.forcePinned) {
+      rejected.push({ edit, book, reason: 'Книга закреплена пользователем вручную' });
+      continue;
+    }
+
+    const oldLoc = book.cabinetId
+      ? `${book.cabinetId} → полка ${book.shelfNumber} (${rowLabelRu(book.rowPosition)})`
+      : 'Без места';
+    const newLoc = `${targetCab} → полка ${targetShelfNum} (${rowLabelRu(targetRow)})`;
+
+    if (oldLoc === newLoc) {
+      continue;
+    }
+
+    // Проверяем физику целевой полки с учётом всех остальных книг
+    const otherBooks = virtualBooks.filter(x => x.id !== book.id);
+    const { shelfMap } = computeShelfOccupancySnapshot(otherBooks);
+    const sh = shelfMap[`${targetCab}-${targetShelfNum}`];
+
+    const h = Number(book.height) || 21.0;
+    const w = Number(book.width) || 14.0;
+    const t = Number(book.thickness) || 2.5;
+
+    if (targetRow === 'back' && !sh.isDeep) {
+      rejected.push({ edit, book, reason: `Полка ${targetCab}-${targetShelfNum} узкая (${sh.depth} см) — заднего ряда нет` });
+      continue;
+    }
+    if (targetRow === 'middle' && !sh.isTripleRow) {
+      rejected.push({ edit, book, reason: `Полка ${targetCab}-${targetShelfNum} вмещает максимум ${sh.rowsCapacity} ряд(а) — среднего ряда нет` });
+      continue;
+    }
+    if (w > sh.depth) {
+      rejected.push({ edit, book, reason: `Ширина книги (${w} см) больше глубины полки ${targetCab}-${targetShelfNum} (${sh.depth} см${sh.hasPipe ? ', труба' : ''})` });
+      continue;
+    }
+    if (h > sh.h2) {
+      rejected.push({ edit, book, reason: `Высота книги (${h} см) больше высоты полки ${targetCab}-${targetShelfNum} (${sh.h2} см)` });
+      continue;
+    }
+
+    const fits = tryFitStanding(sh, h, t, targetRow);
+    if (!fits) {
+      const rem = targetRow === 'front'
+        ? (sh.frontCenterFree + sh.frontEdgeFree)
+        : targetRow === 'middle'
+          ? (sh.middleCenterFree + sh.middleEdgeFree)
+          : (sh.backCenterFree + sh.backEdgeFree);
+      rejected.push({
+        edit,
+        book,
+        reason: `Не хватает свободных сантиметров в ${rowLabelRu(targetRow)} на ${targetCab}-${targetShelfNum} (нужно ${t} см, свободно ${rem.toFixed(1)} см или мешают бруски H1=${sh.h1} см)`
+      });
+      continue;
+    }
+
+    book.cabinetId = targetCab;
+    book.shelfNumber = targetShelfNum;
+    book.rowPosition = targetRow;
+    book.asideReason = null;
+
+    accepted.push({
+      bookId: book.id,
+      book,
+      fromCabinetId: state.books.find(x => x.id === book.id)?.cabinetId || null,
+      fromShelfNumber: state.books.find(x => x.id === book.id)?.shelfNumber || null,
+      fromRowPosition: state.books.find(x => x.id === book.id)?.rowPosition || 'aside',
+      fromLabel: oldLoc,
+      toCabinetId: targetCab,
+      toShelfNumber: targetShelfNum,
+      toRowPosition: targetRow,
+      toLabel: newLoc,
+      reason: String(edit.reason || 'Улучшение расстановки по пожеланиям').trim()
+    });
+  }
+
+  return { accepted, rejected };
+}
+
+async function aiVerifyAndRefinePlacement() {
+  if (!isAiNetworkAllowed()) {
+    openModal(`
+      <div class="card-header">
+        <div class="card-title">Автономный режим (без ИИ)</div>
+        <button class="btn btn-sm" onclick="closeModal()">Закрыть</button>
+      </div>
+      <p style="font-size:13px; margin-bottom:10px;">Сейчас приложение работает в полностью автономном офлайн-режиме и не отправляет сетевых запросов в Gemini.</p>
+      <p class="muted" style="margin-bottom:12px;">Чтобы запустить ИИ-проверку и улучшение расстановки, вставьте бесплатный Gemini API Key в настройках и включите режим ИИ.</p>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-primary btn-block" onclick="closeModal(); switchTab('settings');">Открыть настройки</button>
+        <button class="btn" onclick="closeModal(); runFullReflow(true);">Локальный пересчёт</button>
+      </div>
+    `);
+    return;
+  }
+
+  if (state.books.length === 0) {
+    showToast('В каталоге пока нет книг для проверки.');
+    return;
+  }
+
+  // Шаг 1: гарантируем, что базовый алгоритм computePlacement уже построил физически валидную основу
+  computePlacement(state.books, true);
+  saveState();
+  renderCabinetStrip();
+  renderActiveCabinet();
+
+  const { shelves } = computeShelfOccupancySnapshot(state.books);
+  const colMap = Object.fromEntries(state.collections.map(c => [c.id, c]));
+
+  const booksSummary = state.books.map(b => ({
+    id: b.id,
+    title: b.title,
+    author: b.author,
+    series: b.collectionId ? (colMap[b.collectionId]?.title || '') : '',
+    volume: b.volumeNumber || null,
+    genre: b.genre,
+    binding: b.binding || 'normal',
+    size_cm: `${b.height}x${b.width}x${b.thickness}`,
+    pinned: Boolean(b.isPinned),
+    current: b.cabinetId ? { cab: b.cabinetId, shelf: b.shelfNumber, row: b.rowPosition } : null
+  }));
+
+  const shelvesSummary = shelves.map(sh => ({
+    cab: sh.cabinetId,
+    shelf: sh.shelfNumber,
+    depth_cm: sh.depth,
+    h1_cm: sh.h1 === 999 ? 'unlimited' : sh.h1,
+    h2_cm: sh.h2 === 999 ? 'unlimited' : sh.h2,
+    rows: sh.rowsCapacity,
+    pipe: sh.hasPipe,
+    free_cm: {
+      front: +(sh.frontCenterFree + sh.frontEdgeFree).toFixed(1),
+      middle: sh.isTripleRow ? +(sh.middleCenterFree + sh.middleEdgeFree).toFixed(1) : 0,
+      back: sh.isDeep ? +(sh.backCenterFree + sh.backEdgeFree).toFixed(1) : 0
+    },
+    genres_here: [...new Set([
+      ...sh.booksByRow.front,
+      ...sh.booksByRow.middle,
+      ...sh.booksByRow.back
+    ].map(b => b.genre))]
+  }));
+
+  const wishlist = (state.settings.placementPreferences || DEFAULT_PLACEMENT_PREFS_TEXT).trim();
+
+  openModal(`
+    <div class="card-header">
+      <div class="card-title">Шаг 2: ИИ-аудит расстановки</div>
+    </div>
+    <p style="font-size:13px; margin-bottom:8px;">Базовый алгоритм (Шаг 1) выполнил расчёт по сантиметрам для <b>${state.books.length}</b> книг.</p>
+    <p class="muted">Отправляем схему шкафов П1–П11 и ваш чек-лист пожеланий в Gemini для поиска точечных улучшений...</p>
+  `);
+
+  const prompt = `Ты — главный библиотекарь-аудитор домашней библиотеки (шкафы П1–П11, всего 90 полок).
+Базовый алгоритм уже расставил книги по физическим размерам. Твоя задача — проверить текущую расстановку по чек-листу пожеланий хозяйки и предложить ТОЛЬКО точечные, физически возможные перестановки (не выдумывая несуществующих шкафов или полок).
+
+ЧЕК-ЛИСТ ПОЖЕЛАНИЙ:
+${wishlist}
+
+ТЕКУЩЕЕ СОСТОЯНИЕ ПОЛОК (остаток свободных сантиметров по рядам front / middle / back):
+${JSON.stringify(shelvesSummary)}
+
+СПИСОК ВСЕХ КНИГ И ИХ ТЕКУЩИХ МЕСТ:
+${JSON.stringify(booksSummary)}
+
+ПРАВИЛА ОТВЕТА:
+1. Не трогай книги с "pinned": true.
+2. Учитывай толщину книг (третье число в size_cm) и свободные сантиметры free_cm на целевой полке.
+3. Проверь: не разорваны ли многотомники и серии («Всемирка» / БВЛ, собрания сочинений), стоят ли красивые переплёты ("beautiful") в переднем ряду ("front"), а потрёпанные ("worn") — в заднем ("back"), нет ли мешанины жанров в одном шкафу, стоит ли русская классика в П3/П4, а высокие книги — на 1-х полках.
+4. Верни ТОЛЬКО валидный JSON-объект без markdown-обёртки вида:
+{
+  "summary": "Краткий вывод аудита на русском языке (2-3 предложения: что уже хорошо и что улучшено)",
+  "moves": [
+    {
+      "bookId": "точный id книги из списка",
+      "toCabinetId": "П3",
+      "toShelfNumber": 4,
+      "toRowPosition": "front",
+      "reason": "Краткое понятное объяснение на русском языке, зачем переносим"
+    }
+  ]
+}
+Если расстановка уже оптимальна и улучшать нечего, верни "moves": [].`;
+
+  try {
+    const apiKey = encodeURIComponent(state.settings.geminiApiKey.trim());
+    const models = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+    let data = null;
+    let lastErr = '';
+
+    for (const model of models) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.15 }
+        })
+      });
+
+      if (resp.ok) {
+        data = await resp.json();
+        break;
+      }
+      const errText = await resp.text();
+      lastErr = `HTTP ${resp.status}: ${errText.slice(0, 120)}`;
+      if (resp.status !== 404 && resp.status !== 429) {
+        throw new Error(lastErr);
+      }
+    }
+
+    if (!data) {
+      throw new Error(lastErr || 'Не удалось получить ответ от Gemini API');
+    }
+
+    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+    const parsed = JSON.parse(cleaned);
+
+    const summary = String(parsed.summary || 'Анализ расстановки завершён.').trim();
+    const moves = Array.isArray(parsed.moves) ? parsed.moves : [];
+
+    // Жёсткая физическая перепроверка каждой правки ИИ по сантиметрам и глубине
+    const { accepted, rejected } = validateAndSimulateAiEdits(moves);
+    window._pendingAiRefinement = { summary, accepted, rejected };
+
+    openAiRefinementDiffModal(summary, accepted, rejected);
+  } catch (err) {
+    console.error(err);
+    openModal(`
+      <div class="card-header">
+        <div class="card-title">Ошибка связи с Gemini AI</div>
+        <button class="btn btn-sm" onclick="closeModal()">Закрыть</button>
+      </div>
+      <p style="font-size:13px; color:var(--terracotta); margin-bottom:10px;">${escapeHtml(err.message || 'Проверьте API-ключ или подключение к интернету.')}</p>
+      <p class="muted" style="margin-bottom:12px;">Базовая расстановка алгоритма сохранена локально и полностью готова к работе.</p>
+      <button class="btn btn-primary btn-block" onclick="closeModal()">Понятно</button>
+    `);
+  }
+}
+
+function openAiRefinementDiffModal(summary, accepted, rejected) {
+  const acceptedHtml = accepted.length === 0
+    ? `<div style="padding:10px; background:var(--sage-soft); border:1px solid var(--sage); border-radius:8px; font-size:13px; color:var(--brown-espresso); margin-bottom:10px;">
+        Физически корректных перестановок не требуется — текущая расстановка уже соответствует вашим пожеланиям.
+       </div>`
+    : accepted.map((item, idx) => `
+      <label style="display:block; padding:10px; background:var(--bg); border:1px solid var(--border); border-radius:8px; margin-bottom:8px; cursor:pointer;">
+        <div style="display:flex; align-items:flex-start; gap:8px;">
+          <input type="checkbox" class="ai-move-checkbox" data-idx="${idx}" checked style="width:auto; margin-top:3px;" />
+          <div style="flex:1;">
+            <div style="font-weight:700; font-size:13px; color:var(--brown-espresso);">
+              ${escapeHtml(item.book.title)} <span class="muted" style="font-weight:400;">(${escapeHtml(item.book.author)})</span>
+            </div>
+            <div style="font-size:12px; color:var(--cognac); font-weight:600; margin:3px 0;">
+              ${escapeHtml(item.fromLabel)} → ${escapeHtml(item.toLabel)}
+            </div>
+            <div class="muted" style="font-size:12px;">${escapeHtml(item.reason)}</div>
+          </div>
+        </div>
+      </label>
+    `).join('');
+
+  const rejectedHtml = rejected.length > 0
+    ? `<details style="margin-top:8px; margin-bottom:12px;">
+        <summary class="muted" style="cursor:pointer; font-size:12px;">Отклонено программой по физике полок: ${rejected.length} (нажмите, чтобы посмотреть)</summary>
+        <div style="margin-top:6px;">
+          ${rejected.map(r => `
+            <div style="padding:7px 9px; background:var(--terracotta-soft); border-radius:6px; font-size:11px; margin-bottom:5px;">
+              <b>${escapeHtml(r.book ? r.book.title : (r.edit?.bookId || 'Книга'))}</b>: ${escapeHtml(r.reason)}
+            </div>
+          `).join('')}
+        </div>
+      </details>`
+    : '';
+
+  openModal(`
+    <div class="card-header">
+      <div>
+        <div class="card-title">Предпросмотр правок ИИ (${accepted.length})</div>
+        <div class="muted">Каждая перестановка перепроверена по сантиметрам, глубине и высоте полок</div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal()">Отмена</button>
+    </div>
+
+    <div style="padding:10px; background:var(--bg-elevated); border-radius:8px; font-size:13px; margin-bottom:12px;">
+      <b>Вывод аудитора:</b> ${escapeHtml(summary)}
+    </div>
+
+    <div style="max-height:50vh; overflow-y:auto; margin-bottom:10px;">
+      ${acceptedHtml}
+      ${rejectedHtml}
+    </div>
+
+    ${accepted.length > 0 ? `
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-primary btn-block" onclick="applySelectedAiRefinements()">Применить выбранные правки</button>
+        <button class="btn" onclick="closeModal()">Отклонить</button>
+      </div>
+    ` : `
+      <button class="btn btn-primary btn-block" onclick="closeModal()">Готово</button>
+    `}
+  `);
+}
+
+function applySelectedAiRefinements() {
+  const pending = window._pendingAiRefinement;
+  if (!pending || !Array.isArray(pending.accepted)) {
+    closeModal();
+    return;
+  }
+
+  const checkboxes = [...document.querySelectorAll('.ai-move-checkbox')];
+  const selectedEdits = checkboxes
+    .filter(cb => cb.checked)
+    .map(cb => pending.accepted[Number(cb.dataset.idx)])
+    .filter(Boolean);
+
+  if (selectedEdits.length === 0) {
+    closeModal();
+    showToast('Не выбрано ни одной перестановки.');
+    return;
+  }
+
+  const { accepted: safeToApply } = validateAndSimulateAiEdits(selectedEdits);
+
+  let appliedCount = 0;
+  for (const move of safeToApply) {
+    const book = state.books.find(b => b.id === move.bookId);
+    if (!book) continue;
+    book.cabinetId = move.toCabinetId;
+    book.shelfNumber = move.toShelfNumber;
+    book.rowPosition = move.toRowPosition;
+    book.asideReason = null;
+    appliedCount++;
+  }
+
+  saveState();
+  renderCabinetStrip();
+  renderActiveCabinet();
+  renderCatalog();
+  renderTopBar();
+  closeModal();
+
+  if (safeToApply[0]?.toCabinetId) {
+    state.selectedCabinetId = safeToApply[0].toCabinetId;
+    renderCabinetStrip();
+    renderActiveCabinet();
+  }
+
+  showToast(`Применено и сохранено правок ИИ: ${appliedCount} из ${selectedEdits.length}.`);
+}
