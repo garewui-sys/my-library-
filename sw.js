@@ -1,4 +1,4 @@
-const CACHE_NAME = 'home-library-v16';
+const CACHE_NAME = 'home-library-v17';
 const ASSETS = [
   './',
   './index.html',

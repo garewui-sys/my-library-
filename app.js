@@ -870,6 +870,8 @@ function computePlacement(booksToPlace, applyToBooks = true) {
   const placements = [];
   const unplaced = [];
 
+  const isChildGenre = (gName) => String(gName || '').toLowerCase().includes('детск');
+
   // Вспомогательная функция выбора шкафов:
   // Правило: В ОДНОМ ШКАФУ — ОДИН ЖАНР (если не помещается в один шкаф, занимает соседние полки/шкафы того же раздела).
   // Детские книги в шкаф П1 не ставятся.
@@ -897,12 +899,9 @@ function computePlacement(booksToPlace, applyToBooks = true) {
       return { cabId, cabIdx, cabDepth, cabShelves, cleanShelves, cleanCap, usedByOtherGenre, isPreferred };
     }).filter(c => c.cleanCap > 5 && c.cabDepth >= minBookWidth);
 
-    // Приоритет 1: шкафы, где ещё НЕТ других жанров (либо уже стоит этот же жанр/серия)
     const purePref = cabinetStats.filter(c => !c.usedByOtherGenre && c.isPreferred);
     const pureOther = cabinetStats.filter(c => !c.usedByOtherGenre && !c.isPreferred);
     const pureCabs = [...purePref, ...pureOther];
-
-    // Приоритет 2 (только если во всех шкафах уже есть другие жанры): полки без назначенного жанра
     const fallbackCabs = cabinetStats.filter(c => c.usedByOtherGenre);
 
     let chosenShelves = [];
@@ -925,17 +924,15 @@ function computePlacement(booksToPlace, applyToBooks = true) {
       }
     }
 
-    // Если чистых шкафов/полок не хватило — добавляем оставшиеся пустые полки (без смешивания разных жанров на одной полке)
     for (const c of fallbackCabs) {
       chosenShelves.push(...c.cleanShelves);
     }
 
-    return chosenShelves;
+    return isChildGroup ? chosenShelves.filter(s => s.cabinetId !== 'П1') : chosenShelves;
   }
 
   // ШАГ A: П1 (над столом, 13.2 см, 1 ряд) — компактный жанр с узкими красивыми корешками (Манга / покетбуки / мини-издания).
   // Детские книги (часто крупного удлинённого формата, как на сравнении с томом «Всемирки») в П1 НЕ ставятся.
-  const isChildGenre = (gName) => String(gName || '').toLowerCase().includes('детск');
   const p1CandidateIdx = booksByGenre.findIndex(g => {
     if (isChildGenre(g.genre)) return false;
     const narrowCount = g.items.filter(b => (Number(b.width) || 14.0) <= 13.2).length;
