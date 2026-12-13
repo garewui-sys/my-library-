@@ -307,7 +307,7 @@ function buildAllShelves() {
 }
 
 // ============================================================================
-// АЛГОРИТМ УМНОЙ РАССТАНОВКИ КНИГ (ГЛАВНОЕ В ИЕРАРХИИ — ЖАНР)
+// АЛГОРИТМ УМНОЙ РАССТАНОВКИ КНИГ (ШКАФНОЙ ПРИНЦИП + ИЕРАРХИЯ ЖАНР -> АВТОР -> СЕРИЯ)
 // ============================================================================
 function getBookPriorityScore(book) {
   let totalRating = 0;
@@ -316,7 +316,6 @@ function getBookPriorityScore(book) {
   let hasWant = false;
   let hasDislike = false;
 
-  // Учитываем оценки только тех участников, кого Главный админ назначил для уровня глаз
   const prioritizedMembers = state.members.filter(m => m.prioritizeEyeLevel !== false);
   const effectiveMembers = prioritizedMembers.length > 0 ? prioritizedMembers : state.members;
 
@@ -333,11 +332,11 @@ function getBookPriorityScore(book) {
   }
 
   const avgRating = ratingCount > 0 ? totalRating / ratingCount : 0;
-  let desiredTier = 'high'; // верхние полки (1-5)
+  let desiredTier = 'high';
   if (hasLike || avgRating >= 8) {
-    desiredTier = 'eye';    // уровень глаз (6-8) внутри своего жанра
+    desiredTier = 'eye';
   } else if (hasWant) {
-    desiredTier = 'low';    // нижняя полка (9) внутри своего жанра
+    desiredTier = 'low';
   } else if (hasDislike) {
     desiredTier = 'high';
   }
@@ -349,6 +348,17 @@ function getBookPriorityScore(book) {
   if (book.collectionId) frontScore += 15;
 
   return { avgRating, hasLike, hasWant, desiredTier, frontScore };
+}
+
+function getShelfUsableCap(sh) {
+  const mult = (sh.isDeep && state.settings.twoRowsAlways) ? 2 : 1;
+  return +((sh.frontCenterFree + sh.frontEdgeFree) * mult).toFixed(2);
+}
+
+function getRemainingShelfSpace(sh) {
+  const frontFree = sh.frontCenterFree + sh.frontEdgeFree;
+  const backFree = (sh.isDeep && state.settings.twoRowsAlways) ? (sh.backCenterFree + sh.backEdgeFree) : 0;
+  return +(frontFree + backFree).toFixed(2);
 }
 
 function computePlacement(booksToPlace, applyToBooks = true) {
@@ -369,13 +379,12 @@ function computePlacement(booksToPlace, applyToBooks = true) {
   }
 
   // 2. СТРОГАЯ ИЕРАРХИЯ РАССТАНОВКИ:
-  //    Уровень 1 (главный): ЖАНР (по порядку genreOrder). Никакого смешивания жанров!
-  //    Уровень 2 (внутри жанра): АВТОР (книги одного автора всегда стоят рядом).
-  //    Уровень 3 (внутри автора): СОБРАНИЕ СОЧИНЕНИЙ (папка + номера томов 1, 2, 3...), затем одиночные книги автора.
+  //    Уровень 1 (главный): ЖАНР (по порядку genreOrder).
+  //    Уровень 2 (внутри жанра): АВТОР (все книги и собрания одного автора стоят рядом).
+  //    Уровень 3 (внутри автора): СОБРАНИЕ СОЧИНЕНИЙ (папка + тома 1, 2, 3...), затем одиночные книги автора.
   const colMap = Object.fromEntries(state.collections.map(c => [c.id, c]));
 
   autoBooks.sort((a, b) => {
-    // 1. Главный критерий — ЖАНР
     const gA = genreOrder.indexOf(a.genre);
     const gB = genreOrder.indexOf(b.genre);
     const idxA = gA === -1 ? 999 : gA;
@@ -387,8 +396,6 @@ function computePlacement(booksToPlace, applyToBooks = true) {
     const isPubA = colObjA && colObjA.seriesType === 'publisher';
     const isPubB = colObjB && colObjB.seriesType === 'publisher';
 
-    // 2. Издательские / тематические серии (разные авторы в едином оформлении) стоят отдельным блоком внутри жанра,
-    //    а книги конкретных авторов и их авторские собрания сочинений стоят по алфавиту авторов
     if (isPubA !== isPubB) return isPubA ? 1 : -1;
 
     if (isPubA && isPubB) {
@@ -400,7 +407,6 @@ function computePlacement(booksToPlace, applyToBooks = true) {
       return (a.author || '').localeCompare(b.author || '', 'ru');
     }
 
-    // 3. Для авторских книг и авторских собраний сочинений — сортируем по автору
     const authCmp = (a.author || '').localeCompare(b.author || '', 'ru');
     if (authCmp !== 0) return authCmp;
 
@@ -417,7 +423,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
     return (a.title || '').localeCompare(b.title || '', 'ru');
   });
 
-  // Группируем строго по жанрам
+  // Группируем по жанрам
   const booksByGenre = [];
   const genreMap = new Map();
   for (const b of autoBooks) {
@@ -429,27 +435,23 @@ function computePlacement(booksToPlace, applyToBooks = true) {
     genreMap.get(g).push(b);
   }
 
-  const placements = [];
-  const unplaced = [];
-  let cursorShelfIdx = 0;
+  // Группируем все 90 полок по шкафам (П1..П11)
+  const cabinetIds = CABINET_TEMPLATES.map(c => c.id);
+  const shelvesByCabinet = {};
+  for (const cabId of cabinetIds) {
+    shelvesByCabinet[cabId] = shelves.filter(s => s.cabinetId === cabId);
+  }
 
-  for (const group of booksByGenre) {
-    const { items } = group;
-    if (items.length === 0) continue;
-
-    // Формируем неделимые кластеры внутри жанра:
-    // Собрание сочинений одного автора идёт единым блоком по томам;
-    // Остальные книги того же автора идут сразу следом за его собранием.
+  // Вспомогательная функция: разложить книги одного жанра на заданный список полок (с сохранением единства серий и авторов)
+  function placeGenreOnShelves(items, targetShelves, allFallbackShelves) {
     const authorUnits = [];
     const unitMap = new Map();
     for (const book of items) {
       const colObj = book.collectionId ? colMap[book.collectionId] : null;
       let unitKey;
       if (colObj && colObj.seriesType === 'publisher') {
-        // Издательская / тематическая серия: все книги серии (несмотря на разных авторов) идут единым рядом
         unitKey = `pub_series::${book.collectionId}`;
       } else if (book.collectionId) {
-        // Собрание сочинений автора: тома одного автора идут единым блоком
         unitKey = `author_col::${book.author}::${book.collectionId}`;
       } else {
         unitKey = `single::${book.author}::${book.id}`;
@@ -461,83 +463,85 @@ function computePlacement(booksToPlace, applyToBooks = true) {
       unitMap.get(unitKey).push(book);
     }
 
-    // Определяем, сколько полок нужно этому жанру (выделяем отдельный непрерывный блок полок под жанр)
-    const totalThickness = items.reduce((sum, b) => sum + (Number(b.thickness) || 2.5), 0);
-    const hasEyeBooks = items.some(b => getBookPriorityScore(b).desiredTier === 'eye');
-    const hasNonEyeBooks = items.some(b => getBookPriorityScore(b).desiredTier !== 'eye');
-
-    // Пропускаем полки, которые слишком узкие для книг этого жанра (например, П1 глубиной 13.2 см для книг шириной 14 см)
-    const minBookWidth = Math.min(...items.map(b => Number(b.width) || 14.0));
-    while (cursorShelfIdx < shelves.length && shelves[cursorShelfIdx].depth < minBookWidth) {
-      cursorShelfIdx++;
-    }
-
-    // Набираем непрерывный блок полок для текущего жанра
-    const genreShelves = [];
-    let accCapacity = 0;
-    let tempIdx = cursorShelfIdx;
-
-    while (tempIdx < shelves.length) {
-      const sh = shelves[tempIdx];
-      if (sh.depth >= minBookWidth) {
-        const mult = (sh.isDeep && state.settings.twoRowsAlways) ? 2 : 1;
-        const cap = (sh.frontCenterFree + sh.frontEdgeFree) * mult;
-        if (cap > 10) {
-          genreShelves.push(sh);
-          accCapacity += cap;
-        }
-      }
-      tempIdx++;
-      const minShelvesWanted = (hasEyeBooks && hasNonEyeBooks && shelves.length - tempIdx > 15) ? 2 : 1;
-      if (genreShelves.length >= minShelvesWanted && accCapacity >= totalThickness * 1.08) {
-        break;
-      }
-    }
-
-    // Сдвигаем курсор для следующего жанра, чтобы жанры НЕ смешивались на одной полке
-    cursorShelfIdx = tempIdx;
-
-    // Резервные полки на случай переполнения или если большие книги требуют полку №1 с нужной глубиной
-    const fallbackShelves = shelves.filter(s => !genreShelves.includes(s) && s.depth >= minBookWidth);
-
-    // Сортируем кластеры внутри жанра так, чтобы кластеры с высокими книгами (> 24 см, которым нужна 1-я полка)
-    // занимали места на 1-й полке первыми и не вытеснялись низкими книгами
+    // Сортируем неделимые кластеры (собрания сочинений / серии / книги):
+    // 1) Кластеры с высокими книгами (> 24 см) идут первыми, чтобы занять полку №1
+    // 2) Крупные собрания сочинений (много томов) идут раньше мелких одиночек, чтобы не дробиться по остаткам полок
     const sortedUnits = [...authorUnits].sort((uA, uB) => {
       const tallA = uA.some(b => (Number(b.height) || 21.0) > 24.0) ? 0 : 1;
       const tallB = uB.some(b => (Number(b.height) || 21.0) > 24.0) ? 0 : 1;
-      return tallA - tallB;
+      if (tallA !== tallB) return tallA - tallB;
+
+      const isMultiA = uA.length > 1 ? 0 : 1;
+      const isMultiB = uB.length > 1 ? 0 : 1;
+      if (isMultiA !== isMultiB) return isMultiA - isMultiB;
+
+      return 0; // сохраняем алфавитный порядок авторов!
     });
+
+    const localPlacements = [];
+    const localUnplaced = [];
 
     for (const unitBooks of sortedUnits) {
       let unitTier = 'high';
       let unitNeedsTopShelf = false;
+      let unitTotalThickness = 0;
+      let unitMaxWidth = 0;
+      let unitMaxHeight = 0;
+
       for (const b of unitBooks) {
         const sc = getBookPriorityScore(b);
         if (sc.desiredTier === 'eye') unitTier = 'eye';
         else if (sc.desiredTier === 'low' && unitTier !== 'eye') unitTier = 'low';
-        if ((Number(b.height) || 21.0) > 24.0) unitNeedsTopShelf = true;
+        const h = Number(b.height) || 21.0;
+        const w = Number(b.width) || 14.0;
+        const t = Number(b.thickness) || 2.5;
+        if (h > 24.0) unitNeedsTopShelf = true;
+        unitTotalThickness += t;
+        if (w > unitMaxWidth) unitMaxWidth = w;
+        if (h > unitMaxHeight) unitMaxHeight = h;
       }
 
-      const rankShelfInGenre = (sh) => {
+      const rankShelf = (sh) => {
         let score = 0;
+        const rem = getRemainingShelfSpace(sh);
+
+        // Огромный бонус, если вся серия / собрание сочинений помещается на эту полку целиком без разрыва!
+        if (unitBooks.length > 1 && rem >= unitTotalThickness && sh.depth >= unitMaxWidth && sh.h2 >= unitMaxHeight) {
+          score += 300;
+        }
+
         if (unitNeedsTopShelf) {
-          // Самая первая полка №1 без ограничений по высоте — приоритет №1 для высоких книг
           if (sh.isUnlimitedHeight) score += 500;
         } else {
-          // Для обычных книг придерживаемся ярусов 6-8 (уровень глаз), 9 (хочу прочитать), 2-5 (остальные), оставляя 1-ю полку в резерве для больших книг
           if (sh.tier === unitTier) score += 120;
           else if (unitTier === 'eye' && (sh.shelfNumber >= 5 && sh.shelfNumber <= 8)) score += 70;
           else if (unitTier === 'low' && sh.shelfNumber >= 7) score += 50;
           if (sh.isUnlimitedHeight) score -= 25;
         }
-        if (sh.depth <= 13.5 && minBookWidth <= 13.2) score += 40;
+
+        // Если книга узкая (<= 13.2 см), шкаф П1 получает приоритет
+        if (sh.depth <= 13.5 && unitMaxWidth <= 13.2) score += 60;
+
+        // Внутри одного шкафа стараемся заполнять полки последовательно, чтобы книги одного автора стояли рядом
+        score -= sh.shelfNumber * 0.5;
         return score;
       };
 
-      const candidateShelves = [
-        ...[...genreShelves].sort((a, b) => rankShelfInGenre(b) - rankShelfInGenre(a)),
-        ...[...fallbackShelves].sort((a, b) => rankShelfInGenre(b) - rankShelfInGenre(a))
-      ];
+      const orderedTargets = [...targetShelves].sort((a, b) => rankShelf(b) - rankShelf(a));
+      const orderedFallbacks = [...allFallbackShelves]
+        .filter(s => !targetShelves.includes(s))
+        .sort((a, b) => rankShelf(b) - rankShelf(a));
+
+      // Если это собрание сочинений (несколько томов), пробуем сначала найти ОДНУ полку, куда войдут все тома подряд
+      let dedicatedShelfForSeries = null;
+      if (unitBooks.length > 1) {
+        for (const sh of orderedTargets) {
+          if (sh.depth >= unitMaxWidth && sh.h2 >= unitMaxHeight && getRemainingShelfSpace(sh) >= unitTotalThickness) {
+            dedicatedShelfForSeries = sh;
+            break;
+          }
+        }
+      }
 
       for (const book of unitBooks) {
         const h = Number(book.height) || 21.0;
@@ -545,9 +549,12 @@ function computePlacement(booksToPlace, applyToBooks = true) {
         const t = Number(book.thickness) || 2.5;
         const meta = getBookPriorityScore(book);
 
+        const searchList = dedicatedShelfForSeries
+          ? [dedicatedShelfForSeries, ...orderedTargets.filter(s => s !== dedicatedShelfForSeries), ...orderedFallbacks]
+          : [...orderedTargets, ...orderedFallbacks];
+
         let placed = false;
-        for (const sh of candidateShelves) {
-          // Полка №1 имеет h2 = 999 (высота без ограничений), остальные полки — свой точный h2; глубина w <= sh.depth обязательна для всех полок
+        for (const sh of searchList) {
           if (w > sh.depth || h > sh.h2) continue;
 
           const preferBack = sh.isDeep && state.settings.twoRowsAlways && meta.frontScore < 45;
@@ -565,7 +572,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
         }
 
         if (placed) {
-          placements.push({ book, ...placed });
+          localPlacements.push({ book, ...placed });
           if (applyToBooks) {
             book.cabinetId = placed.cabinetId;
             book.shelfNumber = placed.shelfNumber;
@@ -574,7 +581,7 @@ function computePlacement(booksToPlace, applyToBooks = true) {
           }
         } else {
           const reason = `Не хватило свободной длины/глубины на полках под габариты ${h}×${w} см`;
-          unplaced.push({ book, reason });
+          localUnplaced.push({ book, reason });
           if (applyToBooks) {
             book.cabinetId = null;
             book.shelfNumber = null;
@@ -582,6 +589,110 @@ function computePlacement(booksToPlace, applyToBooks = true) {
             book.asideReason = reason;
           }
         }
+      }
+    }
+
+    return { localPlacements, localUnplaced };
+  }
+
+  // 3. ШКАФНОЙ ПРИНЦИП РАСПРЕДЕЛЕНИЯ ЖАНРОВ:
+  //    - Один жанр = свой целый шкаф (или несколько соседних шкафов, если жанр большой).
+  //    - Если жанр занимает часть шкафа, а в этом же шкафу осталось свободное место,
+  //      следующий подходящий по размеру жанр докладывается на оставшиеся свободные полки этого шкафа,
+  //      чтобы полки не пустовали и разные жанры не смешивались на ОДНОЙ полке!
+  const placements = [];
+  const unplaced = [];
+
+  for (const group of booksByGenre) {
+    const { items } = group;
+    if (items.length === 0) continue;
+
+    const totalThickness = items.reduce((sum, b) => sum + (Number(b.thickness) || 2.5), 0);
+    const minBookWidth = Math.min(...items.map(b => Number(b.width) || 14.0));
+
+    // Считаем свободную ёмкость каждого шкафа по полкам, подходящим по глубине под этот жанр
+    const cabinetStats = cabinetIds.map((cabId, cabIdx) => {
+      const cabShelves = shelvesByCabinet[cabId].filter(s => s.depth >= minBookWidth && getRemainingShelfSpace(s) > 10);
+      // Предпочитаем полки, на которых ещё не стоят книги других жанров (чтобы не смешивать два жанра на одной полке)
+      const cleanShelves = cabShelves.filter(s => !s.assignedGenre);
+      const cleanCap = cleanShelves.reduce((sum, s) => sum + getRemainingShelfSpace(s), 0);
+      const totalCap = cabShelves.reduce((sum, s) => sum + getRemainingShelfSpace(s), 0);
+      const isPartiallyUsed = shelvesByCabinet[cabId].some(s => s.assignedGenre !== null);
+      return { cabId, cabIdx, cabShelves, cleanShelves, cleanCap, totalCap, isPartiallyUsed };
+    }).filter(c => c.cleanCap > 10);
+
+    let chosenShelves = [];
+
+    // Вариант А: Проверяем, помещается ли весь жанр целиком в остаток уже частично занятого шкафа (идеально для небольших жанров!)
+    const partialFitCab = cabinetStats.find(c => c.isPartiallyUsed && c.cleanCap >= totalThickness * 1.05);
+    if (partialFitCab) {
+      chosenShelves = [...partialFitCab.cleanShelves];
+    } else {
+      // Вариант Б: Берём свободные (нетронутые) шкафы подряд (1 шкаф, или 2-3 соседних, если жанр огромный как «Зарубежная классика»)
+      const emptyCabs = cabinetStats.filter(c => !c.isPartiallyUsed);
+
+      if (emptyCabs.length > 0) {
+        // Сначала пробуем найти один пустой шкаф, в который жанр влезает целиком
+        const singleEmptyCab = emptyCabs.find(c => c.cleanCap >= totalThickness * 1.05);
+        if (singleEmptyCab) {
+          chosenShelves = [...singleEmptyCab.cleanShelves];
+        } else {
+          // Если жанр больше одного шкафа — набираем цепочку соседних пустых шкафов (например, П2 + П3)
+          let bestChain = [];
+          let bestChainCap = 0;
+
+          for (let i = 0; i < emptyCabs.length; i++) {
+            const chain = [emptyCabs[i]];
+            let cap = emptyCabs[i].cleanCap;
+            for (let j = i + 1; j < emptyCabs.length; j++) {
+              if (cap >= totalThickness * 1.05) break;
+              chain.push(emptyCabs[j]);
+              cap += emptyCabs[j].cleanCap;
+            }
+            if (cap >= totalThickness * 1.05) {
+              bestChain = chain;
+              bestChainCap = cap;
+              break;
+            }
+            if (cap > bestChainCap) {
+              bestChain = chain;
+              bestChainCap = cap;
+            }
+          }
+
+          for (const c of bestChain) {
+            chosenShelves.push(...c.cleanShelves);
+          }
+
+          // Если даже всех пустых шкафов не хватило, добираем свободные полки из частично занятых шкафов
+          if (bestChainCap < totalThickness * 1.05) {
+            for (const c of cabinetStats) {
+              if (c.isPartiallyUsed) {
+                chosenShelves.push(...c.cleanShelves);
+              }
+            }
+          }
+        }
+      } else {
+        // Пустых шкафов больше нет — распределяем по оставшимся свободным полкам в частично занятых шкафах
+        for (const c of cabinetStats) {
+          chosenShelves.push(...c.cleanShelves);
+        }
+      }
+    }
+
+    // Резерв на случай, если чистых полок не хватило
+    const allCompatibleShelves = shelves.filter(s => s.depth >= minBookWidth && getRemainingShelfSpace(s) > 5);
+
+    const { localPlacements, localUnplaced } = placeGenreOnShelves(items, chosenShelves, allCompatibleShelves);
+    placements.push(...localPlacements);
+    unplaced.push(...localUnplaced);
+
+    // Помечаем полки, на которые реально встали книги этого жанра, чтобы следующий жанр не подселялся на ту же полку
+    for (const p of localPlacements) {
+      const sh = shelfMap[`${p.cabinetId}-${p.shelfNumber}`];
+      if (sh && !sh.assignedGenre) {
+        sh.assignedGenre = group.genre;
       }
     }
   }
