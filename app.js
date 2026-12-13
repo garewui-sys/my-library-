@@ -795,27 +795,41 @@ async function recognizeStackWithGemini(dataUrl) {
   }
 ]`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.settings.geminiApiKey.trim())}`;
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{
-        parts: [
-          { text: prompt },
-          { inlineData: { mimeType: 'image/jpeg', data: base64 } }
-        ]
-      }],
-      generationConfig: { temperature: 0.1 }
-    })
-  });
+  const apiKey = encodeURIComponent(state.settings.geminiApiKey.trim());
+  const models = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+  let data = null;
+  let lastErr = '';
 
-  if (!resp.ok) {
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: 'image/jpeg', data: base64 } }
+          ]
+        }],
+        generationConfig: { temperature: 0.1 }
+      })
+    });
+
+    if (resp.ok) {
+      data = await resp.json();
+      break;
+    }
     const errText = await resp.text();
-    throw new Error(`HTTP ${resp.status}: ${errText.slice(0, 120)}`);
+    lastErr = `HTTP ${resp.status}: ${errText.slice(0, 120)}`;
+    if (resp.status !== 404 && resp.status !== 429) {
+      throw new Error(lastErr);
+    }
   }
 
-  const data = await resp.json();
+  if (!data) {
+    throw new Error(lastErr || 'Не удалось связаться с Gemini API');
+  }
   const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
   const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
   const parsed = JSON.parse(cleaned);
