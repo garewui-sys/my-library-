@@ -1,4 +1,4 @@
-const CACHE_NAME = 'home-library-espresso-v4';
+const CACHE_NAME = 'home-library-v10';
 const ASSETS = [
   './',
   './index.html',

@@ -868,3 +868,22 @@ video#barcode-video {
   box-shadow: 0 6px 20px rgba(38, 27, 20, 0.25);
   display: none;
 }
+
+
+/* Быстрый поиск в шкафах */
+.quick-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.quick-search-item {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.quick-search-item:last-child { border-bottom: none; }
+.quick-search-item:hover { background: var(--bg); border-radius: 8px; }
